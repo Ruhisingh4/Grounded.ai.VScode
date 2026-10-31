@@ -1,0 +1,6 @@
+title,source_url,owner,license,jurisdiction,ingested_at
+"Sample Document 1","https://example.com/doc1","Example Owner 1","CC-BY-4.0","US","2023-10-01"
+"Sample Document 2","https://example.com/doc2","Example Owner 2","Public Domain","US","2023-10-02"
+"Sample Document 3","https://example.com/doc3","Example Owner 3","Proprietary","IN","2023-10-03"
+"Sample Document 4","https://example.com/doc4","Example Owner 4","CC-BY-4.0","IN","2023-10-04"
+"Sample Document 5","https://example.com/doc5","Example Owner 5","Unknown","US","2023-10-05"
