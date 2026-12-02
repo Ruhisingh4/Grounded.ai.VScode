@@ -1,0 +1,9 @@
+# Intermediary safe harbours: DMCA § 512 and India's IT Act § 79
+
+Platforms that host or transmit material posted by their users could be sued for every infringing file. Safe harbour laws limit that liability if the platform follows certain rules.
+
+In the United States, 17 U.S.C. § 512 creates four safe harbours: for transitory network communications, system caching, information stored at the direction of users, and information location tools such as search engines. To qualify for the hosting harbour, a provider must not have actual knowledge of the infringement or be aware of facts that make it apparent, must not receive a financial benefit directly attributable to infringement it has the right and ability to control, and must remove material expeditiously after a valid notice. It must also designate an agent with the Copyright Office to receive notices, adopt and reasonably implement a policy for terminating repeat infringers, and accommodate standard technical measures. In Viacom v. YouTube, the court held that general awareness that a service hosts infringing material is not enough to remove the protection; knowledge of specific infringements is required.
+
+In India, Section 79 of the Information Technology Act, 2000 exempts an intermediary from liability for third-party information if it only provides access or hosting, does not initiate the transmission, select the receiver or modify the information, and observes due diligence under the Intermediary Guidelines. The protection is lost if the intermediary conspires in the unlawful act or fails to remove material expeditiously after receiving actual knowledge, which Shreya Singhal v. Union of India (2015) read as a court order or government notification.
+
+An AI service that hosts user-uploaded documents can rely on these harbours only for content it stores at a user's direction, and only if it responds to takedown requests.
