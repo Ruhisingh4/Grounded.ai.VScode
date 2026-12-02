@@ -4,10 +4,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func
 from sqlmodel import Session, select
 
-from grounded.api.deps import get_session
+from grounded.api.deps import get_index, get_session
 from grounded.compliance.audit_log import get_audit_logs
 from grounded.compliance.report import build_compliance_report
 from grounded.config import settings
+from grounded.index.hybrid import HybridIndex
 from grounded.index.takedown import takedown_document
 from grounded.models.db import AuditEvent, Chunk, Document
 from grounded.models.schemas import AuditEventOut, TakedownResponse
@@ -42,7 +43,8 @@ def compliance_report(session: Session = Depends(get_session)):
 
 
 @router.get("/stats")
-def stats(session: Session = Depends(get_session)):
+def stats(session: Session = Depends(get_session), index: HybridIndex = Depends(get_index)):
+    index.sync(session)
     return {
         "documents": session.exec(select(func.count(Document.id))).one(),
         "chunks": session.exec(select(func.count(Chunk.id))).one(),
@@ -50,4 +52,7 @@ def stats(session: Session = Depends(get_session)):
         "database": "postgres" if settings.database_url.startswith("postgres") else "sqlite",
         "generation": "llm:" + settings.llm_model if settings.llm_api_key else "extractive",
         "default_jurisdiction": settings.jurisdiction,
+        "retrieval": "hybrid (BM25 + LSA, RRF, MMR)" if index.semantic.available else "bm25",
+        "semantic_dims": index.semantic.dims,
+        "vocabulary": len(index.semantic.vocab),
     }

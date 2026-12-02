@@ -5,7 +5,7 @@ from sqlmodel import Session
 
 from grounded.api.deps import get_index, get_session
 from grounded.generation.answer import answer_question
-from grounded.index.bm25 import BM25Index
+from grounded.index.hybrid import HybridIndex
 from grounded.models.schemas import QueryRequest, QueryResponse
 
 router = APIRouter(tags=["query"])
@@ -15,9 +15,11 @@ router = APIRouter(tags=["query"])
 def ask(
     request: QueryRequest,
     session: Session = Depends(get_session),
-    index: BM25Index = Depends(get_index),
+    index: HybridIndex = Depends(get_index),
 ):
     try:
-        return answer_question(session, index, request.question, request.jurisdiction, request.top_k)
+        return answer_question(
+            session, index, request.question, request.jurisdiction, request.top_k, retrieval_mode=request.mode
+        )
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc

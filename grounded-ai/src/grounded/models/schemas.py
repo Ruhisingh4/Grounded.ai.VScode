@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 Jurisdiction = Literal["US", "IN"]
+RetrievalMode = Literal["bm25", "semantic", "hybrid"]
 
 
 class DocumentOut(BaseModel):
@@ -26,6 +27,20 @@ class QueryRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
     jurisdiction: Jurisdiction | None = None
     top_k: int | None = Field(default=None, ge=1, le=20)
+    mode: RetrievalMode = "hybrid"
+
+
+class SearchRequest(BaseModel):
+    query: str = Field(min_length=1, max_length=2000)
+    jurisdiction: Jurisdiction = "US"
+    top_k: int = Field(default=5, ge=1, le=20)
+    mode: RetrievalMode = "hybrid"
+
+
+class EvalCaseRequest(BaseModel):
+    index: int = Field(ge=0)
+    mode: RetrievalMode = "hybrid"
+    k: int = Field(default=5, ge=1, le=10)
 
 
 class Citation(BaseModel):
@@ -55,6 +70,7 @@ class QueryResponse(BaseModel):
     answer: str
     citations: list[Citation]
     compliance: ComplianceInfo
+    trace: dict | None = None
 
 
 class AuditEventOut(BaseModel):

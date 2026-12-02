@@ -1,6 +1,7 @@
 """Answer a question end to end: retrieve -> generate -> verbatim guard -> cite -> audit."""
 
 import re
+import time
 from collections.abc import Sequence
 
 from sqlmodel import Session
@@ -11,7 +12,6 @@ from grounded.generation.citations import build_citations
 from grounded.generation.llm import LLMClient
 from grounded.generation.prompts import build_system_prompt, build_user_prompt
 from grounded.generation.verbatim_guard import VerbatimGuard
-from grounded.index.bm25 import BM25Index
 from grounded.index.tokenizer import tokenize
 from grounded.retrieval.policy import JurisdictionPolicy
 from grounded.retrieval.retriever import RetrievedChunk, Retriever
@@ -78,19 +78,63 @@ def extractive_answer(
     return "Relevant passages from the library:\n" + "\n".join(picked)
 
 
+def preview(text: str, limit: int) -> str:
+    """One-line excerpt without markdown heading markers."""
+    return " ".join(re.sub(r"(?m)^#+\s*", "", text).split())[:limit]
+
+
+def describe_hit(rank: int, chunk: RetrievedChunk) -> dict:
+    """A retrieved passage as shown in the UI's retrieval trace."""
+    return {
+        "rank": rank,
+        "chunk_id": chunk.chunk_id,
+        "document_id": chunk.document_id,
+        "title": chunk.title,
+        "licence": chunk.licence,
+        "score": round(chunk.score, 5),
+        "bm25_rank": chunk.bm25_rank,
+        "bm25_score": chunk.bm25_score,
+        "semantic_rank": chunk.semantic_rank,
+        "semantic_score": chunk.semantic_score,
+        "preview": preview(chunk.text, 220),
+    }
+
+
+def query_point(index, question: str) -> list[float] | None:
+    """Where the question lands in the 3-D projection of the semantic space."""
+    semantic = getattr(index, "semantic", None)
+    return semantic.project_query(question) if semantic is not None else None
+
+
 def answer_question(
     session: Session,
-    index: BM25Index,
+    index,
     question: str,
     jurisdiction: str | None = None,
     top_k: int | None = None,
     llm: LLMClient | None = None,
+    retrieval_mode: str = "hybrid",
 ) -> dict:
     policy = JurisdictionPolicy(jurisdiction or settings.jurisdiction)
     llm = llm or LLMClient()
     quote_limit = settings.quote_limit or policy.quote_limit
+    stages: list[dict] = []
+    clock = time.perf_counter()
 
-    chunks, excluded = Retriever(session, index).retrieve(question, policy, top_k or settings.top_k)
+    def lap(name: str, detail: str) -> None:
+        nonlocal clock
+        now = time.perf_counter()
+        stages.append({"name": name, "ms": round((now - clock) * 1000, 2), "detail": detail})
+        clock = now
+
+    chunks, excluded = Retriever(session, index).retrieve(
+        question, policy, top_k or settings.top_k, retrieval_mode
+    )
+    lap(
+        "Retrieve",
+        f"{retrieval_mode} search + {policy.jurisdiction} licence policy: "
+        f"{len(chunks)} passages kept, {len(excluded)} documents excluded",
+    )
 
     mode = "none"
     if not chunks:
@@ -100,13 +144,15 @@ def answer_question(
         mode = llm.mode if text else "extractive"
         if not text:
             text = extractive_answer(question, chunks, quote_limit)
+    lap("Generate", mode)
 
     guard = VerbatimGuard(max_quote_length=quote_limit)
     sources_text = [c.text for c in chunks]
     guarded, trimmed = guard.apply(text, sources_text)
     overlap = guard.overlap_against(guarded, sources_text)
-    citations = build_citations(guarded, chunks) if text != NOT_FOUND else []
+    lap("Verbatim guard", f"{overlap}% overlap, {len(trimmed)} quotes trimmed (limit {quote_limit} words)")
 
+    citations = build_citations(guarded, chunks) if text != NOT_FOUND else []
     cited_docs: list[int] = []
     for c in citations:
         if c["document_id"] not in cited_docs:
@@ -119,6 +165,7 @@ def answer_question(
             "question": question,
             "jurisdiction": policy.jurisdiction,
             "mode": mode,
+            "retrieval": retrieval_mode,
             "cited_documents": cited_docs,
             "excluded": excluded,
             "overlap_pct": overlap,
@@ -128,6 +175,7 @@ def answer_question(
     for doc_id in cited_docs:
         log_event(session, "cite", doc_id, {"question": question})
     session.commit()
+    lap("Cite + audit", f"{len(citations)} citations, {len(cited_docs)} documents logged")
 
     return {
         "answer": guarded,
@@ -143,5 +191,12 @@ def answer_question(
             "quote_limit": quote_limit,
             "trimmed_quotes": trimmed,
             "excluded_docs": excluded,
+        },
+        "trace": {
+            "retrieval_mode": retrieval_mode,
+            "stages": stages,
+            "total_ms": round(sum(s["ms"] for s in stages), 2),
+            "retrieved": [describe_hit(i, c) for i, c in enumerate(chunks, start=1)],
+            "query_point": query_point(index, question),
         },
     }

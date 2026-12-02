@@ -10,7 +10,7 @@ from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from grounded.api import routes_admin, routes_ingest, routes_query
+from grounded.api import routes_admin, routes_ingest, routes_lab, routes_query
 from grounded.config import PUBLIC_DIR, settings
 
 logging.basicConfig(level=settings.log_level.upper())
@@ -18,7 +18,7 @@ logging.basicConfig(level=settings.log_level.upper())
 app = FastAPI(
     title="Grounded.ai",
     description="RAG assistant with citations, a verbatim guard and jurisdiction-aware compliance.",
-    version="1.0.0",
+    version="2.0.0",
     docs_url="/api/docs",
     openapi_url="/api/openapi.json",
 )
@@ -36,6 +36,7 @@ def health():
 api.include_router(routes_ingest.router)
 api.include_router(routes_query.router)
 api.include_router(routes_admin.router)
+api.include_router(routes_lab.router)
 app.include_router(api)
 
 if PUBLIC_DIR.is_dir():

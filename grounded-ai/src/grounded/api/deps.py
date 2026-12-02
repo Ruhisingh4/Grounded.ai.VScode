@@ -11,13 +11,13 @@ from collections.abc import Iterator
 from sqlmodel import Session
 
 from grounded.config import settings
-from grounded.index.bm25 import BM25Index
+from grounded.index.hybrid import HybridIndex
 from grounded.ingestion.pipeline import seed_sample_corpus
 from grounded.models.db import init_db, new_session
 
 log = logging.getLogger(__name__)
 
-_index = BM25Index()
+_index = HybridIndex()
 _ready = False
 _lock = threading.Lock()
 
@@ -44,5 +44,5 @@ def get_session() -> Iterator[Session]:
         yield session
 
 
-def get_index() -> BM25Index:
+def get_index() -> HybridIndex:
     return _index
