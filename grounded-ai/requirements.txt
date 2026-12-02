@@ -1,5 +1,6 @@
 # Runtime dependencies (used locally and by the Vercel Python runtime).
 # Kept small on purpose: Vercel functions have a 250 MB bundle limit.
+# numpy powers the semantic (LSA) index; no torch or vector database is needed.
 fastapi>=0.115,<1
 uvicorn>=0.32,<1
 pydantic>=2.9,<3
@@ -10,4 +11,5 @@ pg8000>=1.31,<2
 python-multipart>=0.0.18
 httpx>=0.27,<1
 pypdf>=5.0,<7
+numpy>=1.26,<3
 # .docx files are parsed with the standard library (zipfile + xml), no lxml needed.

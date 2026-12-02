@@ -1,7 +1,8 @@
-"""Text normalisation for lexical retrieval.
+"""Text normalisation shared by the BM25 and LSA indexes.
 
-Retrieval uses BM25 rather than neural embeddings so that the app fits inside a
-Vercel serverless function (no torch / sentence-transformers / ChromaDB).
+Lower-case, split on non-alphanumerics, drop stopwords, then apply a light
+suffix-folding stemmer. Stopwords are checked again after stemming so that
+inflected forms ("owns" -> "own") are removed too.
 """
 
 import re
@@ -16,7 +17,8 @@ STOPWORDS = frozenset(
     once only or other our ours ourselves out over own same she should so some such than
     that the their theirs them themselves then there these they this those through to too
     under until up very was we were what when where which while who whom why will with
-    would you your yours yourself yourselves""".split()
+    would you your yours yourself yourselves
+    also made make mak may might must shall one get got""".split()
 )
 
 
@@ -33,4 +35,11 @@ def stem(token: str) -> str:
 
 
 def tokenize(text: str) -> list[str]:
-    return [stem(t) for t in _TOKEN.findall(text.lower()) if t not in STOPWORDS and len(t) > 1]
+    tokens = []
+    for raw in _TOKEN.findall(text.lower()):
+        if len(raw) < 2 or raw in STOPWORDS:
+            continue
+        token = stem(raw)
+        if token not in STOPWORDS:
+            tokens.append(token)
+    return tokens
