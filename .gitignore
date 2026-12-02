@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Local config and data
+.env
+grounded-ai/data/*.db
+grounded-ai/data/*.db-journal
+
+# Vercel
+.vercel/
+
+# OS / editor
+.DS_Store
+Thumbs.db
