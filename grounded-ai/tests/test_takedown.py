@@ -1,64 +1,38 @@
-import pytest
-from src.grounded.index.takedown import TakedownManager
-from src.grounded.models.document import Document
-from src.grounded.models.chunk import Chunk
-from src.grounded.models.audit import AuditEvent
+from sqlmodel import select
 
-@pytest.fixture
-def takedown_manager():
-    return TakedownManager()
+from grounded.index.takedown import list_takedowns, takedown_document
+from grounded.index.vector_store import BM25Index
+from grounded.ingestion.pipeline import ingest_file
+from grounded.ingestion.provenance import Provenance
+from grounded.models.db import Chunk, Document
 
-@pytest.fixture
-def sample_document():
-    return Document(
-        id=1,
-        title="Sample Document",
-        source_url="http://example.com/sample",
-        owner="Sample Owner",
-        licence="CC-BY-4.0",
-        jurisdiction="US",
-        ingested_at="2023-01-01"
-    )
 
-@pytest.fixture
-def sample_chunk(sample_document):
-    return Chunk(
-        id=1,
-        document_id=sample_document.id,
-        text="This is a sample chunk of text from the document.",
-        start_index=0,
-        end_index=50
-    )
+def _ingest(session, text=b"Quokka habitats on Rottnest Island are protected by local rules."):
+    return ingest_file(session, "quokka.txt", text, Provenance(title="Quokka notes", licence="CC0-1.0"))
 
-def test_takedown_document(takedown_manager, sample_document, sample_chunk):
-    takedown_manager.add_document(sample_document)
-    takedown_manager.add_chunk(sample_chunk)
 
-    takedown_manager.takedown_document(sample_document.id)
+def test_takedown_removes_document_chunks_and_index_entries(session):
+    doc = _ingest(session)
+    index = BM25Index()
+    index.sync(session)
+    assert index.search("quokka habitats")
 
-    assert sample_document.id not in takedown_manager.documents
-    assert sample_chunk.id not in takedown_manager.chunks
-    assert sample_chunk.id not in takedown_manager.vector_store
+    assert takedown_document(session, doc.id, reason="DMCA notice") is True
 
-def test_audit_log_on_takedown(takedown_manager, sample_document, sample_chunk):
-    takedown_manager.add_document(sample_document)
-    takedown_manager.add_chunk(sample_chunk)
+    assert session.get(Document, doc.id) is None
+    assert session.exec(select(Chunk).where(Chunk.document_id == doc.id)).all() == []
+    index.sync(session)
+    assert index.search("quokka habitats") == []
 
-    takedown_manager.takedown_document(sample_document.id)
 
-    audit_events = takedown_manager.get_audit_log()
-    assert any(event.action == "takedown" and event.document_id == sample_document.id for event in audit_events)
+def test_takedown_is_audited(session):
+    doc = _ingest(session)
+    takedown_document(session, doc.id, reason="rights holder request")
+    events = [e for e in list_takedowns(session) if e.document_id == doc.id]
+    assert len(events) == 1
+    assert "rights holder request" in events[0].details
+    assert "Quokka notes" in events[0].details
 
-def test_takedown_nonexistent_document(takedown_manager):
-    result = takedown_manager.takedown_document(999)  # Nonexistent ID
-    assert result is False  # Expecting failure on takedown of a non-existent document
 
-def test_takedown_removes_all_associated_data(takedown_manager, sample_document, sample_chunk):
-    takedown_manager.add_document(sample_document)
-    takedown_manager.add_chunk(sample_chunk)
-
-    takedown_manager.takedown_document(sample_document.id)
-
-    assert sample_document.id not in takedown_manager.documents
-    assert sample_chunk.id not in takedown_manager.chunks
-    assert not takedown_manager.has_chunk(sample_chunk.id)  # Ensure chunk is fully removed
+def test_takedown_of_missing_document_returns_false(session):
+    assert takedown_document(session, 999_999) is False

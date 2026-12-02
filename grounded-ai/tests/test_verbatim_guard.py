@@ -1,52 +1,71 @@
 import pytest
-from src.grounded.generation.verbatim_guard import VerbatimGuard
+
+from grounded.generation.verbatim_guard import VerbatimGuard
+
+SOURCE = (
+    "Section 52 of the Copyright Act lists specific acts that do not infringe copyright, "
+    "an approach usually described as fair dealing, which is narrower than United States "
+    "fair use and covers research, criticism, review and the reporting of current events."
+)
+
 
 @pytest.fixture
-def verbatim_guard():
-    return VerbatimGuard()
+def guard():
+    return VerbatimGuard(max_quote_length=10)
 
-def test_trim_quotes_within_limit(verbatim_guard):
-    answer = "This is a sample answer that includes a quote from the document."
-    chunks = [
-        "This is a sample answer that includes a quote from the document.",
-        "Another chunk of text that is not quoted."
-    ]
-    trimmed_answer, trimmed_quotes = verbatim_guard.apply(answer, chunks, max_quote_length=25)
-    assert len(trimmed_quotes) == 1
-    assert "This is a sample answer" in trimmed_answer
 
-def test_trim_quotes_exceeding_limit(verbatim_guard):
-    answer = "This is a long answer that includes a very long quote from the document that exceeds the limit."
-    chunks = [
-        "This is a long answer that includes a very long quote from the document that exceeds the limit."
-    ]
-    trimmed_answer, trimmed_quotes = verbatim_guard.apply(answer, chunks, max_quote_length=25)
-    assert len(trimmed_quotes) == 1
-    assert "This is a long answer" in trimmed_answer
-    assert "very long quote from the document that exceeds the limit" not in trimmed_answer
+def test_answer_without_copying_is_unchanged(guard):
+    answer = "Indian law enumerates permitted purposes instead of using an open test [1]."
+    trimmed, quotes = guard.apply(answer, [SOURCE])
+    assert trimmed == answer
+    assert quotes == []
 
-def test_no_trim_needed(verbatim_guard):
-    answer = "This answer does not quote any document."
-    chunks = [
-        "This is a completely different chunk of text."
-    ]
-    trimmed_answer, trimmed_quotes = verbatim_guard.apply(answer, chunks, max_quote_length=25)
-    assert trimmed_answer == answer
-    assert len(trimmed_quotes) == 0
 
-def test_overlap_percentage_calculation(verbatim_guard):
-    answer = "This is a sample answer that includes a quote from the document."
-    chunks = [
-        "This is a sample answer that includes a quote from the document."
-    ]
-    overlap_pct = verbatim_guard.calculate_overlap_percentage(answer, chunks[0])
-    assert overlap_pct > 0
-    assert overlap_pct <= 100
+def test_short_quote_within_limit_is_kept(guard):
+    answer = 'It is "usually described as fair dealing" [1].'
+    trimmed, quotes = guard.apply(answer, [SOURCE])
+    assert trimmed == answer
+    assert quotes == []
 
-def test_jurisdiction_mode_us(verbatim_guard):
-    verbatim_guard.set_jurisdiction('US')
-    # Add tests specific to US jurisdiction rules
 
-def test_jurisdiction_mode_in(verbatim_guard):
-    verbatim_guard.set_jurisdiction('IN')
-    # Add tests specific to Indian jurisdiction rules
+def test_long_quote_is_trimmed_to_the_limit(guard):
+    answer = "In short: " + SOURCE + " [1]"
+    trimmed, quotes = guard.apply(answer, [SOURCE])
+
+    assert len(quotes) == 1
+    assert quotes[0].startswith("Section 52")
+    assert "Section 52 of the Copyright Act lists specific acts that" in trimmed
+    assert "reporting of current events" not in trimmed
+    assert "…" in trimmed
+    assert trimmed.startswith("In short:")
+    assert trimmed.endswith("[1]")  # the citation marker survives
+
+
+def test_matching_ignores_case_and_punctuation(guard):
+    answer = SOURCE.upper().replace(",", "")
+    _, quotes = guard.apply(answer, [SOURCE])
+    assert len(quotes) == 1
+
+
+def test_overlap_percentage(guard):
+    assert guard.calculate_overlap_percentage(SOURCE, SOURCE) == 100.0
+    assert guard.calculate_overlap_percentage("Completely unrelated words here today.", SOURCE) == 0.0
+    mixed = "My own words come first and then " + " ".join(SOURCE.split()[:10])
+    assert 0 < guard.calculate_overlap_percentage(mixed, SOURCE) < 100
+
+
+def test_overlap_against_several_sources(guard):
+    other = "Notice and takedown lets rights holders ask hosts to remove infringing material quickly."
+    answer = " ".join(SOURCE.split()[:6]) + " and " + " ".join(other.split()[:6])
+    assert guard.overlap_against(answer, [SOURCE, other]) > 80
+
+
+@pytest.mark.parametrize("jurisdiction, limit", [("US", 25), ("IN", 15), ("in", 15)])
+def test_jurisdiction_sets_quote_limit(guard, jurisdiction, limit):
+    guard.set_jurisdiction(jurisdiction)
+    assert guard.max_quote_length == limit
+
+
+def test_unknown_jurisdiction_is_rejected(guard):
+    with pytest.raises(ValueError):
+        guard.set_jurisdiction("UK")
