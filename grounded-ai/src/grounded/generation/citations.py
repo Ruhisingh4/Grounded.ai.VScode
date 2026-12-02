@@ -1,30 +1,38 @@
-# citations.py
+"""Map inline [n] markers in an answer to source metadata."""
 
-from typing import List, Dict
+import re
+from typing import List, Optional, Sequence
 
-def format_citation(title: str, owner: str, licence: str, page: int) -> str:
-    """
-    Formats a citation string for a given document.
+_MARKER = re.compile(r"\[(\d+)\]")
 
-    Args:
-        title (str): The title of the document.
-        owner (str): The owner of the document.
-        licence (str): The license type of the document.
-        page (int): The page number from which the information is sourced.
 
-    Returns:
-        str: A formatted citation string.
-    """
-    return f"{title} (p. {page}) by {owner}, licensed under {licence}"
+def format_citation(title: str, owner: str, licence: str, page: Optional[int] = None) -> str:
+    page_part = f", p. {page}" if page else ""
+    owner_part = f" by {owner}" if owner else ""
+    return f"{title}{page_part}{owner_part}, licensed under {licence}"
 
-def map_citations(citations: List[Dict[str, str]]) -> List[str]:
-    """
-    Maps a list of citation dictionaries to formatted citation strings.
 
-    Args:
-        citations (List[Dict[str, str]]): A list of dictionaries containing citation information.
+def referenced_indices(answer: str, n_sources: int) -> List[int]:
+    """Source numbers cited in the answer, in order of first appearance (valid ones only)."""
+    seen: List[int] = []
+    for match in _MARKER.finditer(answer):
+        index = int(match.group(1))
+        if 1 <= index <= n_sources and index not in seen:
+            seen.append(index)
+    return seen
 
-    Returns:
-        List[str]: A list of formatted citation strings.
-    """
-    return [format_citation(citation['title'], citation['owner'], citation['licence'], citation['page']) for citation in citations]
+
+def build_citations(answer: str, chunks: Sequence) -> List[dict]:
+    indices = referenced_indices(answer, len(chunks))
+    return [
+        {
+            "index": i,
+            "document_id": chunks[i - 1].document_id,
+            "title": chunks[i - 1].title,
+            "owner": chunks[i - 1].owner,
+            "licence": chunks[i - 1].licence,
+            "source_url": chunks[i - 1].source_url,
+            "page": chunks[i - 1].page,
+        }
+        for i in indices
+    ]

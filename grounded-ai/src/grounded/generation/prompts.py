@@ -1,40 +1,23 @@
-# prompts.py
+"""Prompt templates for the LLM."""
 
-"""
-This module defines prompt templates for generating queries to the language model.
-"""
+from typing import Sequence
 
-from typing import Dict
+SYSTEM_PROMPT = """You are Grounded.ai, an assistant that answers questions using ONLY the numbered sources provided.
 
-class PromptTemplates:
-    """
-    A class to hold various prompt templates used for generating queries to the language model.
-    """
+Rules:
+- Every factual sentence must end with an inline citation such as [1] or [2][3], using the source numbers given.
+- Paraphrase. Never copy more than {quote_limit} consecutive words from a source; put any short quote in quotation marks.
+- If the sources do not contain the answer, reply exactly: "I could not find this in the library."
+- Do not use outside knowledge. Be concise: at most two short paragraphs."""
 
-    @staticmethod
-    def generate_answer_prompt(question: str, context: str) -> str:
-        """
-        Generates a prompt for the language model to answer a question based on the provided context.
 
-        Args:
-            question (str): The question to be answered.
-            context (str): The context from which the answer should be derived.
+def build_system_prompt(quote_limit: int) -> str:
+    return SYSTEM_PROMPT.format(quote_limit=quote_limit)
 
-        Returns:
-            str: The formatted prompt for the language model.
-        """
-        return f"Based on the following context, answer the question:\n\nContext: {context}\n\nQuestion: {question}\n\nAnswer:"
 
-    @staticmethod
-    def generate_citation_prompt(citations: Dict[int, str]) -> str:
-        """
-        Generates a prompt for formatting citations.
-
-        Args:
-            citations (Dict[int, str]): A dictionary mapping citation numbers to their respective details.
-
-        Returns:
-            str: The formatted citation prompt.
-        """
-        citation_texts = [f"[{num}] {details}" for num, details in citations.items()]
-        return "Citations:\n" + "\n".join(citation_texts)
+def build_user_prompt(question: str, chunks: Sequence) -> str:
+    sources = []
+    for i, chunk in enumerate(chunks, start=1):
+        page = f", p. {chunk.page}" if chunk.page else ""
+        sources.append(f"[{i}] {chunk.title} ({chunk.licence}{page})\n{chunk.text}")
+    return "Sources:\n\n" + "\n\n".join(sources) + f"\n\nQuestion: {question}"

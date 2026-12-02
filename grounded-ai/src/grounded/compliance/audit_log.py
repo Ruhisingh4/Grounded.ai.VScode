@@ -1,46 +1,34 @@
-from datetime import datetime
-from typing import Any, Dict, List
-import sqlite3
+"""Append-only audit log stored in the audit_log table."""
 
-class AuditLog:
-    """Class to manage audit logging for compliance tracking."""
+import json
+from typing import Any, List, Mapping, Optional, Union
 
-    def __init__(self, db_path: str):
-        """Initialize the AuditLog with a database connection."""
-        self.connection = sqlite3.connect(db_path)
-        self.create_audit_table()
+from sqlmodel import Session, select
 
-    def create_audit_table(self):
-        """Create the audit log table if it doesn't exist."""
-        with self.connection:
-            self.connection.execute("""
-                CREATE TABLE IF NOT EXISTS audit_log (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    action TEXT NOT NULL,
-                    document_id INTEGER,
-                    chunk_id INTEGER,
-                    timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
-                    details TEXT,
-                    FOREIGN KEY (document_id) REFERENCES documents(id),
-                    FOREIGN KEY (chunk_id) REFERENCES chunks(id)
-                )
-            """)
+from grounded.models.db import AuditEvent
 
-    def log_event(self, action: str, document_id: int = None, chunk_id: int = None, details: str = ""):
-        """Log an audit event."""
-        with self.connection:
-            self.connection.execute("""
-                INSERT INTO audit_log (action, document_id, chunk_id, details)
-                VALUES (?, ?, ?, ?)
-            """, (action, document_id, chunk_id, details))
 
-    def get_audit_logs(self) -> List[Dict[str, Any]]:
-        """Retrieve all audit logs."""
-        cursor = self.connection.cursor()
-        cursor.execute("SELECT * FROM audit_log ORDER BY timestamp DESC")
-        columns = [column[0] for column in cursor.description]
-        return [dict(zip(columns, row)) for row in cursor.fetchall()]
+def log_event(
+    session: Session,
+    action: str,
+    document_id: Optional[int] = None,
+    details: Union[str, Mapping[str, Any], None] = None,
+) -> AuditEvent:
+    """Add an audit event to the session. The caller commits."""
+    if details is None:
+        details = ""
+    elif not isinstance(details, str):
+        details = json.dumps(details, default=str)
+    event = AuditEvent(action=action, document_id=document_id, details=details)
+    session.add(event)
+    return event
 
-    def close(self):
-        """Close the database connection."""
-        self.connection.close()
+
+def get_audit_logs(
+    session: Session, limit: int = 200, action: Optional[str] = None
+) -> List[AuditEvent]:
+    query = select(AuditEvent)
+    if action:
+        query = query.where(AuditEvent.action == action)
+    query = query.order_by(AuditEvent.id.desc()).limit(limit)
+    return list(session.exec(query))

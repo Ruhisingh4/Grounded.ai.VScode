@@ -1,45 +1,62 @@
-from typing import List, Dict
-from datetime import datetime
+"""Compliance report: what is in the library, under which licence, and how often it was cited."""
 
-class ComplianceReport:
-    """
-    A class to generate compliance reports based on the usage of documents and chunks.
-    """
+import json
+from typing import Any, Dict, List
 
-    def __init__(self):
-        self.reports: List[Dict] = []
+from sqlalchemy import func
+from sqlmodel import Session, select
 
-    def add_report(self, document_title: str, owner: str, license: str, usage_count: int, created_at: datetime):
-        """
-        Add a new compliance report entry.
+from grounded.models.db import AuditEvent, Document
 
-        Args:
-            document_title (str): The title of the document.
-            owner (str): The owner of the document.
-            license (str): The license under which the document is published.
-            usage_count (int): The number of times the document has been used.
-            created_at (datetime): The timestamp when the report was created.
-        """
-        report_entry = {
-            "document_title": document_title,
-            "owner": owner,
-            "license": license,
-            "usage_count": usage_count,
-            "created_at": created_at.isoformat()
-        }
-        self.reports.append(report_entry)
 
-    def generate_report(self) -> List[Dict]:
-        """
-        Generate the compliance report.
+def build_compliance_report(session: Session) -> Dict[str, Any]:
+    citation_rows = session.exec(
+        select(AuditEvent.document_id, func.count(AuditEvent.id), func.max(AuditEvent.timestamp))
+        .where(AuditEvent.action == "cite")
+        .group_by(AuditEvent.document_id)
+    ).all()
+    citations = {doc_id: (count, last) for doc_id, count, last in citation_rows}
 
-        Returns:
-            List[Dict]: A list of compliance report entries.
-        """
-        return self.reports
+    documents: List[Dict[str, Any]] = []
+    for doc in session.exec(select(Document).order_by(Document.id)):
+        count, last = citations.get(doc.id, (0, None))
+        documents.append(
+            {
+                "document_id": doc.id,
+                "title": doc.title,
+                "owner": doc.owner,
+                "licence": doc.licence,
+                "jurisdiction": doc.jurisdiction,
+                "source_url": doc.source_url,
+                "chunk_count": doc.chunk_count,
+                "times_cited": count,
+                "last_cited": last,
+            }
+        )
 
-    def clear_reports(self):
-        """
-        Clear all compliance reports.
-        """
-        self.reports.clear()
+    takedowns = []
+    for event in session.exec(
+        select(AuditEvent).where(AuditEvent.action == "takedown").order_by(AuditEvent.id.desc())
+    ):
+        try:
+            details = json.loads(event.details) if event.details else {}
+        except ValueError:
+            details = {"raw": event.details}
+        takedowns.append(
+            {"document_id": event.document_id, "timestamp": event.timestamp, **details}
+        )
+
+    licences: Dict[str, int] = {}
+    for doc in documents:
+        licences[doc["licence"]] = licences.get(doc["licence"], 0) + 1
+
+    total_queries = session.exec(
+        select(func.count(AuditEvent.id)).where(AuditEvent.action == "query")
+    ).one()
+
+    return {
+        "documents": documents,
+        "licence_breakdown": licences,
+        "takedowns": takedowns,
+        "total_queries": total_queries,
+    }
