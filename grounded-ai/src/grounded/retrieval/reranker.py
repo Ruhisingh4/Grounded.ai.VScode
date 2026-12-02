@@ -1,13 +1,13 @@
 """Light reranking on top of BM25: reward passages that cover more of the query's terms."""
 
-from typing import List, TypeVar
+from typing import TypeVar
 
-from grounded.index.embedder import tokenize
+from grounded.index.tokenizer import tokenize
 
 T = TypeVar("T")
 
 
-def rerank(query: str, hits: List[T]) -> List[T]:
+def rerank(query: str, hits: list[T]) -> list[T]:
     """Reorder hits (objects with ``text`` and ``score``) by score x query-term coverage."""
     terms = set(tokenize(query))
     if not terms:

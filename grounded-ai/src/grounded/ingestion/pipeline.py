@@ -1,7 +1,6 @@
 """Ingestion: file -> text -> chunks -> database rows, with an audit entry."""
 
 from pathlib import Path
-from typing import Optional
 
 from sqlmodel import Session, select
 
@@ -38,7 +37,7 @@ def ingest_file(session: Session, filename: str, data: bytes, meta: Provenance) 
     return ingest_pages(session, extract_pages(filename, data), meta, filename=filename)
 
 
-def seed_sample_corpus(session: Session, corpus_dir: Optional[Path] = None) -> int:
+def seed_sample_corpus(session: Session, corpus_dir: Path | None = None) -> int:
     """Ingest the bundled sample documents that are not in the database yet."""
     corpus_dir = Path(corpus_dir or SAMPLE_CORPUS_DIR)
     manifest = corpus_dir / "licences.csv"

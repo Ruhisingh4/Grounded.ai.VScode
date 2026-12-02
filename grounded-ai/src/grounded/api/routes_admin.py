@@ -1,7 +1,5 @@
 """Takedown, audit log, compliance report and stats."""
 
-from typing import List, Optional
-
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func
 from sqlmodel import Session, select
@@ -29,10 +27,10 @@ def takedown(
     return TakedownResponse(document_id=document_id, deleted=True)
 
 
-@router.get("/audit", response_model=List[AuditEventOut])
+@router.get("/audit", response_model=list[AuditEventOut])
 def audit(
     limit: int = Query(200, ge=1, le=1000),
-    action: Optional[str] = None,
+    action: str | None = None,
     session: Session = Depends(get_session),
 ):
     return get_audit_logs(session, limit=limit, action=action)

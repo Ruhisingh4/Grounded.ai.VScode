@@ -67,6 +67,7 @@ To configure the app, copy `.env.example` to `.env`. Every setting is optional. 
 
 ```bash
 pytest                         # unit and API tests
+ruff check . && ruff format --check .   # lint and formatting
 python scripts/evaluate.py     # retrieval and compliance metrics on the sample corpus
 python scripts/ingest_folder.py path/to/folder --licence CC-BY-4.0   # bulk ingest
 ```

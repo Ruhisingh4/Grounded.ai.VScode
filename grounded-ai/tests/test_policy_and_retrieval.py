@@ -1,7 +1,7 @@
 import pytest
 
 from grounded.generation.answer import NOT_FOUND, extractive_answer
-from grounded.index.vector_store import BM25Index
+from grounded.index.bm25 import BM25Index
 from grounded.models.db import engine_args
 from grounded.retrieval.policy import JurisdictionPolicy, filter_chunks_by_policy
 from grounded.retrieval.retriever import RetrievedChunk
@@ -44,8 +44,15 @@ def _chunk(text, rank_score=1.0):
 
 
 def test_extractive_answer_quotes_within_limit_and_cites():
-    sentence = " ".join(["filler"] * 30) + " intermediary must disable access for 21 days " + " ".join(["more"] * 30) + "."
-    answer = extractive_answer("how long must the intermediary disable access", [_chunk(sentence)], quote_limit=15)
+    sentence = (
+        " ".join(["filler"] * 30)
+        + " intermediary must disable access for 21 days "
+        + " ".join(["more"] * 30)
+        + "."
+    )
+    answer = extractive_answer(
+        "how long must the intermediary disable access", [_chunk(sentence)], quote_limit=15
+    )
     quote = answer.splitlines()[1]
     assert "21 days" in quote and quote.endswith("[1]")
     words = quote.split('"')[1].replace("…", "").split()

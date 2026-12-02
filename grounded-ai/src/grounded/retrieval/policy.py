@@ -8,12 +8,12 @@ exception, so documents with unknown or proprietary licences are excluded and
 quotes are capped at 15 words.
 """
 
-from typing import Dict, FrozenSet, Iterable, List
+from collections.abc import Iterable
 
 
 class JurisdictionPolicy:
-    QUOTE_LIMITS: Dict[str, int] = {"US": 25, "IN": 15}
-    BLOCKED_LICENCES: Dict[str, FrozenSet[str]] = {
+    QUOTE_LIMITS: dict[str, int] = {"US": 25, "IN": 15}
+    BLOCKED_LICENCES: dict[str, frozenset[str]] = {
         "US": frozenset(),
         "IN": frozenset({"unknown", "proprietary", "all rights reserved", ""}),
     }
@@ -40,5 +40,5 @@ class JurisdictionPolicy:
         return self.quote_limit
 
 
-def filter_chunks_by_policy(chunks: Iterable[dict], policy: JurisdictionPolicy) -> List[dict]:
+def filter_chunks_by_policy(chunks: Iterable[dict], policy: JurisdictionPolicy) -> list[dict]:
     return [c for c in chunks if policy.is_licence_allowed(c.get("licence", ""))]

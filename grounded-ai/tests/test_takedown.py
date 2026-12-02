@@ -1,7 +1,7 @@
 from sqlmodel import select
 
+from grounded.index.bm25 import BM25Index
 from grounded.index.takedown import list_takedowns, takedown_document
-from grounded.index.vector_store import BM25Index
 from grounded.ingestion.pipeline import ingest_file
 from grounded.ingestion.provenance import Provenance
 from grounded.models.db import Chunk, Document

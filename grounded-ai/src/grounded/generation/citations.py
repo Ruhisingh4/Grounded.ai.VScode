@@ -1,20 +1,20 @@
 """Map inline [n] markers in an answer to source metadata."""
 
 import re
-from typing import List, Optional, Sequence
+from collections.abc import Sequence
 
 _MARKER = re.compile(r"\[(\d+)\]")
 
 
-def format_citation(title: str, owner: str, licence: str, page: Optional[int] = None) -> str:
+def format_citation(title: str, owner: str, licence: str, page: int | None = None) -> str:
     page_part = f", p. {page}" if page else ""
     owner_part = f" by {owner}" if owner else ""
     return f"{title}{page_part}{owner_part}, licensed under {licence}"
 
 
-def referenced_indices(answer: str, n_sources: int) -> List[int]:
+def referenced_indices(answer: str, n_sources: int) -> list[int]:
     """Source numbers cited in the answer, in order of first appearance (valid ones only)."""
-    seen: List[int] = []
+    seen: list[int] = []
     for match in _MARKER.finditer(answer):
         index = int(match.group(1))
         if 1 <= index <= n_sources and index not in seen:
@@ -22,7 +22,7 @@ def referenced_indices(answer: str, n_sources: int) -> List[int]:
     return seen
 
 
-def build_citations(answer: str, chunks: Sequence) -> List[dict]:
+def build_citations(answer: str, chunks: Sequence) -> list[dict]:
     indices = referenced_indices(answer, len(chunks))
     return [
         {

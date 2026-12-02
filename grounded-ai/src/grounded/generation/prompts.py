@@ -1,6 +1,6 @@
 """Prompt templates for the LLM."""
 
-from typing import Sequence
+from collections.abc import Sequence
 
 SYSTEM_PROMPT = """You are Grounded.ai, an assistant that answers questions using ONLY the numbered sources provided.
 

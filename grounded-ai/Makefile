@@ -1,7 +1,7 @@
 # Grounded.ai - run from the grounded-ai folder.
 PYTHON ?= python
 
-.PHONY: install run test evaluate ingest deploy
+.PHONY: install run test lint evaluate ingest deploy
 
 install:
 	$(PYTHON) -m pip install -r requirements-dev.txt
@@ -11,6 +11,10 @@ run:
 
 test:
 	$(PYTHON) -m pytest
+
+lint:
+	$(PYTHON) -m ruff check .
+	$(PYTHON) -m ruff format --check .
 
 evaluate:
 	$(PYTHON) scripts/evaluate.py

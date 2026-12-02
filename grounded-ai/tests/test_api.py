@@ -48,11 +48,15 @@ def test_ask_returns_answer_with_citations_and_compliance(client):
 
 
 def test_upload_txt_and_docx_then_ask(client):
-    txt = _upload(client, "otters.txt", b"Sea otters use rocks as tools to crack open shellfish.", title="Otter facts")
+    txt = _upload(
+        client, "otters.txt", b"Sea otters use rocks as tools to crack open shellfish.", title="Otter facts"
+    )
     assert txt.status_code == 201, txt.text
     assert txt.json()["chunk_count"] == 1
 
-    word = _upload(client, "beavers.docx", _docx_bytes("Beavers build dams from branches and mud."), title="Beaver facts")
+    word = _upload(
+        client, "beavers.docx", _docx_bytes("Beavers build dams from branches and mud."), title="Beaver facts"
+    )
     assert word.status_code == 201, word.text
 
     body = client.post("/api/ask", json={"question": "Which animal uses rocks as tools?"}).json()
@@ -60,12 +64,22 @@ def test_upload_txt_and_docx_then_ask(client):
 
 
 def test_india_mode_excludes_unknown_licences(client):
-    _upload(client, "axolotl.txt", b"Axolotls regenerate entire limbs after injury.", title="Axolotl notes", licence="Unknown")
+    _upload(
+        client,
+        "axolotl.txt",
+        b"Axolotls regenerate entire limbs after injury.",
+        title="Axolotl notes",
+        licence="Unknown",
+    )
 
-    us = client.post("/api/ask", json={"question": "Which animal regenerates limbs?", "jurisdiction": "US"}).json()
+    us = client.post(
+        "/api/ask", json={"question": "Which animal regenerates limbs?", "jurisdiction": "US"}
+    ).json()
     assert "Axolotl notes" in [c["title"] for c in us["citations"]]
 
-    india = client.post("/api/ask", json={"question": "Which animal regenerates limbs?", "jurisdiction": "IN"}).json()
+    india = client.post(
+        "/api/ask", json={"question": "Which animal regenerates limbs?", "jurisdiction": "IN"}
+    ).json()
     assert "Axolotl notes" not in [c["title"] for c in india["citations"]]
     assert "Axolotl notes" in india["compliance"]["excluded_docs"]
     assert india["compliance"]["quote_limit"] == 15
@@ -83,7 +97,9 @@ def test_ask_validates_input(client):
 
 
 def test_takedown_endpoint(client):
-    doc_id = _upload(client, "narwhal.txt", b"Narwhal tusks are elongated teeth.", title="Narwhal notes").json()["id"]
+    doc_id = _upload(
+        client, "narwhal.txt", b"Narwhal tusks are elongated teeth.", title="Narwhal notes"
+    ).json()["id"]
 
     response = client.delete(f"/api/documents/{doc_id}", params={"reason": "test"})
     assert response.status_code == 200

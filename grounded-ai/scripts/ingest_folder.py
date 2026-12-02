@@ -22,7 +22,9 @@ from grounded.models.db import init_db, new_session  # noqa: E402
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("folder", type=Path)
     parser.add_argument("--licences", type=Path, help="CSV manifest (default: <folder>/licences.csv)")
     parser.add_argument("--licence", default="Unknown", help="licence for files not in the manifest")

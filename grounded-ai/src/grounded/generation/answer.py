@@ -1,7 +1,7 @@
 """Answer a question end to end: retrieve -> generate -> verbatim guard -> cite -> audit."""
 
 import re
-from typing import List, Optional, Sequence
+from collections.abc import Sequence
 
 from sqlmodel import Session
 
@@ -11,8 +11,8 @@ from grounded.generation.citations import build_citations
 from grounded.generation.llm import LLMClient
 from grounded.generation.prompts import build_system_prompt, build_user_prompt
 from grounded.generation.verbatim_guard import VerbatimGuard
-from grounded.index.embedder import tokenize
-from grounded.index.vector_store import BM25Index
+from grounded.index.bm25 import BM25Index
+from grounded.index.tokenizer import tokenize
 from grounded.retrieval.policy import JurisdictionPolicy
 from grounded.retrieval.retriever import RetrievedChunk, Retriever
 
@@ -21,14 +21,14 @@ NOT_FOUND = "I could not find this in the library."
 _SENTENCE = re.compile(r"\n+|(?<=[.!?;])\s+(?=[A-Z0-9\"'(])")
 
 
-def _best_window(words: List[str], terms: set, size: int) -> str:
+def _best_window(words: list[str], terms: set, size: int) -> str:
     """The ``size``-word excerpt of a sentence containing the most query terms."""
     if len(words) <= size:
         return " ".join(words)
     word_terms = [set(tokenize(w)) for w in words]
     best_start, best_key = 0, (-1, 0)
     for start in range(len(words) - size + 1):
-        window = word_terms[start:start + size]
+        window = word_terms[start : start + size]
         hits = len(terms & set().union(*window))
         lead = next((i for i, t in enumerate(window) if t & terms), size)
         # most query terms first; on ties, start at the first match so the
@@ -36,7 +36,7 @@ def _best_window(words: List[str], terms: set, size: int) -> str:
         key = (hits, -lead)
         if key > best_key:
             best_start, best_key = start, key
-    excerpt = " ".join(words[best_start:best_start + size])
+    excerpt = " ".join(words[best_start : best_start + size])
     prefix = "… " if best_start > 0 else ""
     suffix = " …" if best_start + size < len(words) else ""
     return prefix + excerpt + suffix
@@ -82,17 +82,15 @@ def answer_question(
     session: Session,
     index: BM25Index,
     question: str,
-    jurisdiction: Optional[str] = None,
-    top_k: Optional[int] = None,
-    llm: Optional[LLMClient] = None,
+    jurisdiction: str | None = None,
+    top_k: int | None = None,
+    llm: LLMClient | None = None,
 ) -> dict:
     policy = JurisdictionPolicy(jurisdiction or settings.jurisdiction)
     llm = llm or LLMClient()
     quote_limit = settings.quote_limit or policy.quote_limit
 
-    chunks, excluded = Retriever(session, index).retrieve(
-        question, policy, top_k or settings.top_k
-    )
+    chunks, excluded = Retriever(session, index).retrieve(question, policy, top_k or settings.top_k)
 
     mode = "none"
     if not chunks:
@@ -109,7 +107,7 @@ def answer_question(
     overlap = guard.overlap_against(guarded, sources_text)
     citations = build_citations(guarded, chunks) if text != NOT_FOUND else []
 
-    cited_docs: List[int] = []
+    cited_docs: list[int] = []
     for c in citations:
         if c["document_id"] not in cited_docs:
             cited_docs.append(c["document_id"])

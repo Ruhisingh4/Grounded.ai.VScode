@@ -1,7 +1,7 @@
 """Request and response schemas for the HTTP API."""
 
 from datetime import datetime
-from typing import List, Literal, Optional
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -24,8 +24,8 @@ class DocumentOut(BaseModel):
 
 class QueryRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
-    jurisdiction: Optional[Jurisdiction] = None
-    top_k: Optional[int] = Field(default=None, ge=1, le=20)
+    jurisdiction: Jurisdiction | None = None
+    top_k: int | None = Field(default=None, ge=1, le=20)
 
 
 class Citation(BaseModel):
@@ -35,25 +35,25 @@ class Citation(BaseModel):
     owner: str
     licence: str
     source_url: str
-    page: Optional[int] = None
+    page: int | None = None
 
 
 class ComplianceInfo(BaseModel):
     jurisdiction: str
     generation_mode: str
-    sources: List[str]
-    licences: List[str]
+    sources: list[str]
+    licences: list[str]
     overlap_pct: float
     overlap_limit: float
     within_overlap_limit: bool
     quote_limit: int
-    trimmed_quotes: List[str]
-    excluded_docs: List[str]
+    trimmed_quotes: list[str]
+    excluded_docs: list[str]
 
 
 class QueryResponse(BaseModel):
     answer: str
-    citations: List[Citation]
+    citations: list[Citation]
     compliance: ComplianceInfo
 
 
@@ -62,7 +62,7 @@ class AuditEventOut(BaseModel):
 
     id: int
     action: str
-    document_id: Optional[int]
+    document_id: int | None
     details: str
     timestamp: datetime
 

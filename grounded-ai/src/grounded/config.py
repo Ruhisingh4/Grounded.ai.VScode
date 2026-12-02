@@ -2,7 +2,6 @@
 
 import os
 from pathlib import Path
-from typing import Optional
 
 from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -35,7 +34,7 @@ class Settings(BaseSettings):
 
     # Compliance
     jurisdiction: str = "US"
-    quote_limit: Optional[int] = None  # overrides the jurisdiction's default quote limit
+    quote_limit: int | None = None  # overrides the jurisdiction's default quote limit
     overlap_limit: float = 30.0  # max % of an answer that may be copied verbatim
 
     # Retrieval / ingestion
@@ -47,7 +46,7 @@ class Settings(BaseSettings):
     # Generation: any OpenAI-compatible chat API. Groq by default.
     # Without an API key, answers are built extractively from the retrieved passages.
     llm_base_url: str = "https://api.groq.com/openai/v1"
-    llm_api_key: Optional[str] = Field(
+    llm_api_key: str | None = Field(
         default=None, validation_alias=AliasChoices("LLM_API_KEY", "GROQ_API_KEY")
     )
     llm_model: str = "llama-3.1-8b-instant"

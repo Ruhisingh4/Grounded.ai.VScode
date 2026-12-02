@@ -1,7 +1,5 @@
 """Takedown: remove a document and all of its chunks, and record it in the audit log."""
 
-from typing import List
-
 from sqlalchemy import delete
 from sqlmodel import Session
 
@@ -28,5 +26,5 @@ def takedown_document(session: Session, document_id: int, reason: str = "") -> b
     return True
 
 
-def list_takedowns(session: Session) -> List[AuditEvent]:
+def list_takedowns(session: Session) -> list[AuditEvent]:
     return get_audit_logs(session, action="takedown")

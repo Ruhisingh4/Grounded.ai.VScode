@@ -25,7 +25,7 @@ def test_long_text_is_split_within_max_length_with_overlap():
     # cuts happen on word boundaries
     assert all(w.startswith("word") for c in chunks for w in c.split())
     # consecutive chunks overlap
-    for first, second in zip(chunks, chunks[1:]):
+    for first, second in zip(chunks, chunks[1:], strict=False):
         assert second.split()[0] in first.split()
     # nothing is lost
     assert set(words) == {w for c in chunks for w in c.split()}

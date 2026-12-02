@@ -8,12 +8,11 @@ and takedowns made on another instance are picked up on the next request.
 import math
 import threading
 from collections import Counter
-from typing import Dict, List, Optional, Tuple
 
 from sqlalchemy import func
 from sqlmodel import Session, select
 
-from grounded.index.embedder import tokenize
+from grounded.index.tokenizer import tokenize
 from grounded.models.db import Chunk
 
 
@@ -21,21 +20,21 @@ class BM25Index:
     def __init__(self, k1: float = 1.5, b: float = 0.75):
         self.k1 = k1
         self.b = b
-        self._tf: Dict[int, Counter] = {}
-        self._len: Dict[int, int] = {}
+        self._tf: dict[int, Counter] = {}
+        self._len: dict[int, int] = {}
         self._df: Counter = Counter()
-        self._postings: Dict[str, List[int]] = {}
-        self._signature: Optional[Tuple[int, Optional[int]]] = None
+        self._postings: dict[str, list[int]] = {}
+        self._signature: tuple[int, int | None] | None = None
         self._lock = threading.Lock()
 
     def __len__(self) -> int:
         return len(self._tf)
 
-    def build(self, rows: List[Tuple[int, str]]) -> None:
-        tf: Dict[int, Counter] = {}
-        lengths: Dict[int, int] = {}
+    def build(self, rows: list[tuple[int, str]]) -> None:
+        tf: dict[int, Counter] = {}
+        lengths: dict[int, int] = {}
         df: Counter = Counter()
-        postings: Dict[str, List[int]] = {}
+        postings: dict[str, list[int]] = {}
         for chunk_id, text in rows:
             counts = Counter(tokenize(text))
             tf[chunk_id] = counts
@@ -58,13 +57,13 @@ class BM25Index:
             self.build(rows)
             self._signature = signature
 
-    def search(self, query: str, top_k: int = 5) -> List[Tuple[int, float]]:
+    def search(self, query: str, top_k: int = 5) -> list[tuple[int, float]]:
         terms = set(tokenize(query))
         n_docs = len(self._tf)
         if not terms or not n_docs:
             return []
         avg_len = sum(self._len.values()) / n_docs or 1.0
-        scores: Dict[int, float] = {}
+        scores: dict[int, float] = {}
         for term in terms:
             df = self._df.get(term, 0)
             if not df:
@@ -75,7 +74,3 @@ class BM25Index:
                 norm = freq + self.k1 * (1 - self.b + self.b * self._len[chunk_id] / avg_len)
                 scores[chunk_id] = scores.get(chunk_id, 0.0) + idf * freq * (self.k1 + 1) / norm
         return sorted(scores.items(), key=lambda kv: kv[1], reverse=True)[:top_k]
-
-
-# Kept for backwards compatibility with the original module name.
-VectorStore = BM25Index

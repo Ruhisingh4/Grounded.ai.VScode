@@ -23,7 +23,7 @@ _tmp = Path(tempfile.mkdtemp(prefix="grounded-eval-"))
 os.environ["DATABASE_URL"] = f"sqlite:///{(_tmp / 'eval.db').as_posix()}"
 
 from grounded.generation.answer import answer_question  # noqa: E402
-from grounded.index.vector_store import BM25Index  # noqa: E402
+from grounded.index.bm25 import BM25Index  # noqa: E402
 from grounded.ingestion.pipeline import seed_sample_corpus  # noqa: E402
 from grounded.models.db import init_db, new_session  # noqa: E402
 
@@ -31,13 +31,33 @@ from grounded.models.db import init_db, new_session  # noqa: E402
 CASES = [
     ("What are the four factors for fair use?", "US", "17 U.S.C. § 107 (Fair use)"),
     ("Is a commercial parody ever fair use?", "US", "How US courts apply the four fair use factors"),
-    ("Was scanning books for a search index fair use?", "US", "How US courts apply the four fair use factors"),
-    ("What purposes does fair dealing cover in India?", "IN", "Fair dealing under the Indian Copyright Act, 1957"),
-    ("Can course packs for students be photocopied in India?", "IN", "Fair dealing under the Indian Copyright Act, 1957"),
-    ("For how many days must an intermediary disable access after a copyright complaint?", "IN", "Notice-and-takedown in the United States and India"),
+    (
+        "Was scanning books for a search index fair use?",
+        "US",
+        "How US courts apply the four fair use factors",
+    ),
+    (
+        "What purposes does fair dealing cover in India?",
+        "IN",
+        "Fair dealing under the Indian Copyright Act, 1957",
+    ),
+    (
+        "Can course packs for students be photocopied in India?",
+        "IN",
+        "Fair dealing under the Indian Copyright Act, 1957",
+    ),
+    (
+        "For how many days must an intermediary disable access after a copyright complaint?",
+        "IN",
+        "Notice-and-takedown in the United States and India",
+    ),
     ("What must a DMCA takedown notice include?", "US", "Notice-and-takedown in the United States and India"),
     ("What does the NoDerivatives licence element mean?", "US", "A primer on Creative Commons licences"),
-    ("What is the constitutional basis for copyright in the United States?", "US", "US Constitution, Article I, Section 8, Clause 8"),
+    (
+        "What is the constitutional basis for copyright in the United States?",
+        "US",
+        "US Constitution, Article I, Section 8, Clause 8",
+    ),
 ]
 
 

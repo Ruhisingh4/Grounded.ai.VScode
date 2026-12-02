@@ -1,7 +1,7 @@
 """Compliance report: what is in the library, under which licence, and how often it was cited."""
 
 import json
-from typing import Any, Dict, List
+from typing import Any
 
 from sqlalchemy import func
 from sqlmodel import Session, select
@@ -9,7 +9,7 @@ from sqlmodel import Session, select
 from grounded.models.db import AuditEvent, Document
 
 
-def build_compliance_report(session: Session) -> Dict[str, Any]:
+def build_compliance_report(session: Session) -> dict[str, Any]:
     citation_rows = session.exec(
         select(AuditEvent.document_id, func.count(AuditEvent.id), func.max(AuditEvent.timestamp))
         .where(AuditEvent.action == "cite")
@@ -17,7 +17,7 @@ def build_compliance_report(session: Session) -> Dict[str, Any]:
     ).all()
     citations = {doc_id: (count, last) for doc_id, count, last in citation_rows}
 
-    documents: List[Dict[str, Any]] = []
+    documents: list[dict[str, Any]] = []
     for doc in session.exec(select(Document).order_by(Document.id)):
         count, last = citations.get(doc.id, (0, None))
         documents.append(
@@ -42,17 +42,13 @@ def build_compliance_report(session: Session) -> Dict[str, Any]:
             details = json.loads(event.details) if event.details else {}
         except ValueError:
             details = {"raw": event.details}
-        takedowns.append(
-            {"document_id": event.document_id, "timestamp": event.timestamp, **details}
-        )
+        takedowns.append({"document_id": event.document_id, "timestamp": event.timestamp, **details})
 
-    licences: Dict[str, int] = {}
+    licences: dict[str, int] = {}
     for doc in documents:
         licences[doc["licence"]] = licences.get(doc["licence"], 0) + 1
 
-    total_queries = session.exec(
-        select(func.count(AuditEvent.id)).where(AuditEvent.action == "query")
-    ).one()
+    total_queries = session.exec(select(func.count(AuditEvent.id)).where(AuditEvent.action == "query")).one()
 
     return {
         "documents": documents,

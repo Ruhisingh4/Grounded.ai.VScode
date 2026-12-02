@@ -5,7 +5,6 @@ Vercel serverless function (no torch / sentence-transformers / ChromaDB).
 """
 
 import re
-from typing import List
 
 _TOKEN = re.compile(r"[a-z0-9]+")
 
@@ -33,5 +32,5 @@ def stem(token: str) -> str:
     return token
 
 
-def tokenize(text: str) -> List[str]:
+def tokenize(text: str) -> list[str]:
     return [stem(t) for t in _TOKEN.findall(text.lower()) if t not in STOPWORDS and len(t) > 1]

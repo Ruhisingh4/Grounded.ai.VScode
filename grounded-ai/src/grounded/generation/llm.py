@@ -1,7 +1,6 @@
 """Client for any OpenAI-compatible chat completions API (Groq by default)."""
 
 import logging
-from typing import Optional
 
 import httpx
 
@@ -22,7 +21,7 @@ class LLMClient:
     def mode(self) -> str:
         return f"llm:{self.config.llm_model}" if self.enabled else "extractive"
 
-    def generate(self, system: str, user: str) -> Optional[str]:
+    def generate(self, system: str, user: str) -> str | None:
         """Return the model's reply, or None if no key is configured or the call fails."""
         if not self.enabled:
             return None

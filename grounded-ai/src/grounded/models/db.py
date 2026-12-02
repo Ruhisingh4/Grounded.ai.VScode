@@ -8,14 +8,13 @@ import ssl
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from sqlalchemy.pool import NullPool
 from sqlmodel import Field, Session, SQLModel, create_engine
 
 from grounded.config import settings
-
 
 # SQLite reuses the highest rowid after a delete unless AUTOINCREMENT is set; reused
 # ids would make audit entries ambiguous and could hide changes from the BM25 index.
@@ -32,7 +31,7 @@ class Document(SQLModel, table=True):
     __tablename__ = "documents"
     __table_args__ = _NO_ID_REUSE
 
-    id: Optional[int] = Field(default=None, primary_key=True)
+    id: int | None = Field(default=None, primary_key=True)
     title: str = Field(index=True)
     source_url: str = ""
     owner: str = ""
@@ -49,10 +48,10 @@ class Chunk(SQLModel, table=True):
     __tablename__ = "chunks"
     __table_args__ = _NO_ID_REUSE
 
-    id: Optional[int] = Field(default=None, primary_key=True)
+    id: int | None = Field(default=None, primary_key=True)
     document_id: int = Field(foreign_key="documents.id", index=True)
     position: int
-    page: Optional[int] = None
+    page: int | None = None
     text: str
 
 
@@ -62,19 +61,19 @@ class AuditEvent(SQLModel, table=True):
     __tablename__ = "audit_log"
     __table_args__ = _NO_ID_REUSE
 
-    id: Optional[int] = Field(default=None, primary_key=True)
+    id: int | None = Field(default=None, primary_key=True)
     action: str = Field(index=True)
-    document_id: Optional[int] = Field(default=None, index=True)
+    document_id: int | None = Field(default=None, index=True)
     details: str = ""
     timestamp: datetime = Field(default_factory=utcnow)
 
 
-def engine_args(url: str) -> Tuple[str, Dict[str, Any]]:
+def engine_args(url: str) -> tuple[str, dict[str, Any]]:
     """Translate a DATABASE_URL into SQLAlchemy create_engine arguments."""
     if url.startswith("postgres://"):
-        url = "postgresql://" + url[len("postgres://"):]
+        url = "postgresql://" + url[len("postgres://") :]
     if url.startswith("postgresql://"):
-        url = "postgresql+pg8000://" + url[len("postgresql://"):]
+        url = "postgresql+pg8000://" + url[len("postgresql://") :]
 
     if url.startswith("postgresql+pg8000://"):
         parts = urlsplit(url)
@@ -83,14 +82,14 @@ def engine_args(url: str) -> Tuple[str, Dict[str, Any]]:
         # libpq-only options that pg8000 does not understand
         query = [(k, v) for k, v in query if k not in {"sslmode", "channel_binding"}]
         url = urlunsplit(parts._replace(query=urlencode(query)))
-        connect_args: Dict[str, Any] = {}
+        connect_args: dict[str, Any] = {}
         if sslmode not in (None, "disable", "allow", "prefer") or "neon.tech" in parts.netloc:
             connect_args["ssl_context"] = ssl.create_default_context()
         # Serverless functions should not hold idle connections.
         return url, {"connect_args": connect_args, "poolclass": NullPool}
 
     if url.startswith("sqlite:///"):
-        db_path = url[len("sqlite:///"):]
+        db_path = url[len("sqlite:///") :]
         if db_path and db_path != ":memory:":
             Path(db_path).parent.mkdir(parents=True, exist_ok=True)
         return url, {"connect_args": {"check_same_thread": False}}

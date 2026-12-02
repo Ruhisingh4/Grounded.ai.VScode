@@ -1,7 +1,7 @@
 """Split document text into overlapping passages."""
 
 import re
-from typing import List, Optional, Sequence, Tuple
+from collections.abc import Sequence
 
 _SPACES = re.compile(r"[ \t\r\f\v]+")
 _BREAKS = re.compile(r"\s*\n\s*")
@@ -16,7 +16,7 @@ def _last_break(text: str, lo: int, hi: int) -> int:
     return max(text.rfind(" ", lo, hi), text.rfind("\n", lo, hi))
 
 
-def chunk_text(text: str, max_length: int = 800, overlap: int = 120) -> List[str]:
+def chunk_text(text: str, max_length: int = 800, overlap: int = 120) -> list[str]:
     """Split text into chunks of at most ``max_length`` characters.
 
     Consecutive chunks share roughly ``overlap`` characters, and cuts are made
@@ -28,7 +28,7 @@ def chunk_text(text: str, max_length: int = 800, overlap: int = 120) -> List[str
         raise ValueError("overlap must be >= 0 and smaller than max_length")
 
     text = _normalise(text)
-    chunks: List[str] = []
+    chunks: list[str] = []
     start, n = 0, len(text)
     while start < n:
         end = min(start + max_length, n)
@@ -52,10 +52,10 @@ def chunk_text(text: str, max_length: int = 800, overlap: int = 120) -> List[str
 
 
 def chunk_pages(
-    pages: Sequence[Tuple[Optional[int], str]], max_length: int = 800, overlap: int = 120
-) -> List[Tuple[Optional[int], str]]:
+    pages: Sequence[tuple[int | None, str]], max_length: int = 800, overlap: int = 120
+) -> list[tuple[int | None, str]]:
     """Chunk each page separately so every chunk keeps its page number."""
-    out: List[Tuple[Optional[int], str]] = []
+    out: list[tuple[int | None, str]] = []
     for page, text in pages:
         out.extend((page, chunk) for chunk in chunk_text(text, max_length, overlap))
     return out

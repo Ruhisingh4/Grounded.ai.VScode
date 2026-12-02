@@ -1,7 +1,8 @@
 """Provenance metadata that must accompany every ingested document."""
 
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass
-from typing import Any, Dict, Mapping
+from typing import Any
 
 VALID_JURISDICTIONS = {"US", "IN"}
 
@@ -35,5 +36,5 @@ class Provenance:
             jurisdiction=data.get("jurisdiction", "US"),
         )
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)

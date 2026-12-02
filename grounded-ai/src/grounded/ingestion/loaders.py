@@ -5,9 +5,8 @@ import io
 import zipfile
 from pathlib import Path
 from xml.etree import ElementTree
-from typing import Dict, List, Optional, Tuple
 
-Pages = List[Tuple[Optional[int], str]]
+Pages = list[tuple[int | None, str]]
 
 SUPPORTED_EXTENSIONS = {".pdf", ".docx", ".txt", ".md"}
 
@@ -67,7 +66,7 @@ def load_document(path: Path) -> Pages:
     return extract_pages(path.name, path.read_bytes())
 
 
-def load_licences(csv_path: Path) -> Dict[str, Dict[str, str]]:
+def load_licences(csv_path: Path) -> dict[str, dict[str, str]]:
     """Read a licence manifest CSV keyed by its ``filename`` column."""
     with open(csv_path, newline="", encoding="utf-8") as fh:
         return {row["filename"]: row for row in csv.DictReader(fh)}

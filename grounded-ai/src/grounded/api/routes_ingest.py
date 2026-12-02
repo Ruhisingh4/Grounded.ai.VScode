@@ -1,7 +1,5 @@
 """Document library: upload with licence metadata, list, inspect."""
 
-from typing import List
-
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from sqlmodel import Session, select
 
@@ -40,12 +38,12 @@ async def upload_document(
         )
         return ingest_file(session, filename, data, meta)
     except UnsupportedFileType as exc:
-        raise HTTPException(415, str(exc))
+        raise HTTPException(415, str(exc)) from exc
     except ValueError as exc:
-        raise HTTPException(422, str(exc))
+        raise HTTPException(422, str(exc)) from exc
 
 
-@router.get("/documents", response_model=List[DocumentOut])
+@router.get("/documents", response_model=list[DocumentOut])
 def list_documents(session: Session = Depends(get_session)):
     return session.exec(select(Document).order_by(Document.id)).all()
 

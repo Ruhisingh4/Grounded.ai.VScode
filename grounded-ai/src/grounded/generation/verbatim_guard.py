@@ -1,21 +1,21 @@
 """Verbatim guard: measure word n-gram overlap with the sources and trim long quotes."""
 
 import re
-from typing import List, Optional, Sequence, Tuple
+from collections.abc import Sequence
 
 from grounded.retrieval.policy import JurisdictionPolicy
 
 _WORD = re.compile(r"\S+")
 _NON_WORD = re.compile(r"[^\w]")
 
-Span = Tuple[int, int]  # inclusive token indices in the answer
+Span = tuple[int, int]  # inclusive token indices in the answer
 
 
 def _normalise(token: str) -> str:
     return _NON_WORD.sub("", token.lower())
 
 
-def _shared_runs(answer: Sequence[str], source: Sequence[str], min_len: int) -> List[Span]:
+def _shared_runs(answer: Sequence[str], source: Sequence[str], min_len: int) -> list[Span]:
     """Maximal runs of consecutive answer tokens that also appear consecutively in source.
 
     Longest-common-substring dynamic programming over tokens: O(len(answer) * len(source)).
@@ -35,7 +35,7 @@ def _shared_runs(answer: Sequence[str], source: Sequence[str], min_len: int) -> 
     spans = [(i - length + 1, i) for i, length in enumerate(best_end) if length >= min_len]
     # drop spans contained in a longer one
     spans.sort(key=lambda s: (s[0], -s[1]))
-    maximal: List[Span] = []
+    maximal: list[Span] = []
     for start, end in spans:
         if maximal and start >= maximal[-1][0] and end <= maximal[-1][1]:
             continue
@@ -43,8 +43,8 @@ def _shared_runs(answer: Sequence[str], source: Sequence[str], min_len: int) -> 
     return maximal
 
 
-def _merge(spans: List[Span]) -> List[Span]:
-    merged: List[Span] = []
+def _merge(spans: list[Span]) -> list[Span]:
+    merged: list[Span] = []
     for start, end in sorted(spans):
         if merged and start <= merged[-1][1]:
             merged[-1] = (merged[-1][0], max(merged[-1][1], end))
@@ -83,8 +83,8 @@ class VerbatimGuard:
         return round(100.0 * len(covered) / countable, 1)
 
     def apply(
-        self, answer: str, chunks: Sequence[str], max_quote_length: Optional[int] = None
-    ) -> Tuple[str, List[str]]:
+        self, answer: str, chunks: Sequence[str], max_quote_length: int | None = None
+    ) -> tuple[str, list[str]]:
         """Trim every verbatim run longer than the quote limit.
 
         Each such run keeps its first ``max_quote_length`` words followed by an ellipsis.
@@ -94,18 +94,18 @@ class VerbatimGuard:
         matches = list(_WORD.finditer(answer))
         tokens = [_normalise(m.group()) for m in matches]
 
-        long_runs: List[Span] = []
+        long_runs: list[Span] = []
         for chunk in chunks:
             source = [_normalise(t) for t in _WORD.findall(chunk)]
             long_runs.extend(_shared_runs(tokens, source, limit + 1))
         if not long_runs:
             return answer, []
 
-        pieces: List[str] = []
-        quotes: List[str] = []
+        pieces: list[str] = []
+        quotes: list[str] = []
         cursor = 0
         for start, end in _merge(long_runs):
-            quotes.append(answer[matches[start].start(): matches[end].end()])
+            quotes.append(answer[matches[start].start() : matches[end].end()])
             cut_from = matches[start + limit].start()
             pieces.append(answer[cursor:cut_from].rstrip())
             pieces.append(" …")
@@ -114,5 +114,5 @@ class VerbatimGuard:
         return "".join(pieces), quotes
 
     # Original API name
-    def guard_answer(self, answer: str, chunks: List[str]) -> str:
+    def guard_answer(self, answer: str, chunks: list[str]) -> str:
         return self.apply(answer, chunks)[0]
