@@ -1,20 +1,22 @@
-# reranker.py
+"""Light reranking on top of BM25: reward passages that cover more of the query's terms."""
 
-from typing import List, Dict
+from typing import List, TypeVar
 
-def rerank_chunks(chunks: List[Dict], query_embedding: List[float], scoring_function) -> List[Dict]:
-    """
-    Rerank the retrieved chunks based on their relevance to the query.
+from grounded.index.embedder import tokenize
 
-    Args:
-        chunks (List[Dict]): A list of chunks to be reranked, where each chunk is represented as a dictionary.
-        query_embedding (List[float]): The embedding of the user's query.
-        scoring_function: A function that takes a chunk and a query embedding and returns a relevance score.
+T = TypeVar("T")
 
-    Returns:
-        List[Dict]: The reranked list of chunks, sorted by relevance score in descending order.
-    """
-    for chunk in chunks:
-        chunk['score'] = scoring_function(chunk['embedding'], query_embedding)
 
-    return sorted(chunks, key=lambda x: x['score'], reverse=True)
+def rerank(query: str, hits: List[T]) -> List[T]:
+    """Reorder hits (objects with ``text`` and ``score``) by score x query-term coverage."""
+    terms = set(tokenize(query))
+    if not terms:
+        return hits
+
+    def adjusted(hit) -> float:
+        coverage = len(terms & set(tokenize(hit.text))) / len(terms)
+        return hit.score * (1.0 + coverage)
+
+    for hit in hits:
+        hit.score = adjusted(hit)
+    return sorted(hits, key=lambda h: h.score, reverse=True)

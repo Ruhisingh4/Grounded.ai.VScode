@@ -1,43 +1,32 @@
-from sqlalchemy.orm import Session
-from src.grounded.models.document import Document
-from src.grounded.models.chunk import Chunk
-from src.grounded.models.audit import AuditEvent
+"""Takedown: remove a document and all of its chunks, and record it in the audit log."""
+
 from typing import List
 
-def takedown_document(db: Session, document_id: int) -> None:
-    """
-    Handle the takedown request for a document by removing it and its associated chunks and vectors.
+from sqlalchemy import delete
+from sqlmodel import Session
 
-    Args:
-        db (Session): The database session.
-        document_id (int): The ID of the document to be taken down.
-    """
-    # Fetch the document and its associated chunks
-    document = db.query(Document).filter(Document.id == document_id).first()
-    if not document:
-        raise ValueError("Document not found")
+from grounded.compliance.audit_log import get_audit_logs, log_event
+from grounded.models.db import AuditEvent, Chunk, Document
 
-    # Remove associated chunks
-    chunks = db.query(Chunk).filter(Chunk.document_id == document_id).all()
-    for chunk in chunks:
-        db.delete(chunk)
 
-    # Log the takedown event
-    audit_event = AuditEvent(action="takedown", document_id=document_id)
-    db.add(audit_event)
+def takedown_document(session: Session, document_id: int, reason: str = "") -> bool:
+    """Delete the document and its chunks. Returns False if it does not exist."""
+    document = session.get(Document, document_id)
+    if document is None:
+        return False
+    details = {
+        "title": document.title,
+        "owner": document.owner,
+        "licence": document.licence,
+        "reason": reason,
+    }
+    session.execute(delete(Chunk).where(Chunk.document_id == document_id))
+    session.delete(document)
+    log_event(session, "takedown", document_id, details)
+    session.commit()
+    # The BM25 index notices the changed chunk table on its next sync.
+    return True
 
-    # Remove the document
-    db.delete(document)
-    db.commit()
 
-def list_takedown_requests(db: Session) -> List[AuditEvent]:
-    """
-    List all takedown requests logged in the audit.
-
-    Args:
-        db (Session): The database session.
-
-    Returns:
-        List[AuditEvent]: A list of takedown requests.
-    """
-    return db.query(AuditEvent).filter(AuditEvent.action == "takedown").all()
+def list_takedowns(session: Session) -> List[AuditEvent]:
+    return get_audit_logs(session, action="takedown")
