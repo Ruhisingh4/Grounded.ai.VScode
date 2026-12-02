@@ -10,3 +10,8 @@ requires-python = ">=3.10"
 [tool.pytest.ini_options]
 pythonpath = ["src", "."]
 testpaths = ["tests"]
+
+# Used if the Vercel project's framework preset is FastAPI. app/main.py puts src/
+# on sys.path before importing the app, so imports like `grounded.*` resolve.
+[tool.vercel]
+entrypoint = "app.main:app"
