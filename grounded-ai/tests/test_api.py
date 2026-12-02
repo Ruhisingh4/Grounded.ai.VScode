@@ -132,3 +132,44 @@ def test_ui_is_served_locally(client):
     response = client.get("/")
     assert response.status_code == 200
     assert "Grounded.ai" in response.text
+
+
+def test_ask_returns_a_pipeline_trace(client):
+    body = client.post(
+        "/api/ask", json={"question": "What is fair dealing in India?", "mode": "hybrid"}
+    ).json()
+    trace = body["trace"]
+    assert trace["retrieval_mode"] == "hybrid"
+    assert [s["name"] for s in trace["stages"]] == ["Retrieve", "Generate", "Verbatim guard", "Cite + audit"]
+    assert trace["retrieved"] and trace["retrieved"][0]["rank"] == 1
+    assert len(trace["query_point"]) == 3
+
+
+def test_ask_rejects_unknown_retrieval_mode(client):
+    assert client.post("/api/ask", json={"question": "fair use", "mode": "magic"}).status_code == 422
+
+
+def test_map_returns_a_point_per_chunk(client):
+    body = client.get("/api/map").json()
+    stats = client.get("/api/stats").json()
+    assert body["semantic"] and body["dims"] >= 2
+    assert len(body["points"]) == stats["chunks"]
+    assert {"x", "y", "z", "title", "preview"} <= set(body["points"][0])
+
+
+def test_live_search_is_not_audited(client):
+    before = client.get("/api/stats").json()["audit_events"]
+    for mode in ("bm25", "semantic", "hybrid"):
+        body = client.post("/api/search", json={"query": "creative commons licence", "mode": mode}).json()
+        assert body["mode"] == mode and body["results"]
+    assert client.get("/api/stats").json()["audit_events"] == before
+
+
+def test_eval_endpoints(client):
+    cases = client.get("/api/eval/cases").json()
+    assert cases["modes"] == ["bm25", "semantic", "hybrid"] and len(cases["cases"]) >= 20
+    one = client.post("/api/eval/case", json={"index": 0, "mode": "semantic"}).json()
+    assert one["mode"] == "semantic" and "reciprocal_rank" in one
+    assert client.post("/api/eval/case", json={"index": 999}).status_code == 404
+    run = client.get("/api/eval/run").json()
+    assert set(run) == {"bm25", "semantic", "hybrid"} and "mrr" in run["hybrid"]["overall"]
