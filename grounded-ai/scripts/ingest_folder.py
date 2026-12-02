@@ -1,47 +1,63 @@
-# Ingest documents from a specified folder into the Grounded.ai system.
+"""Ingest every supported file in a folder into the configured database.
 
-import os
+Usage (from the grounded-ai folder):
+    python scripts/ingest_folder.py <folder> [--licences licences.csv] [--licence CC-BY-4.0] [--owner NAME]
+
+Licence metadata is read from a CSV manifest (columns: filename,title,source_url,
+owner,licence,jurisdiction). By default <folder>/licences.csv is used if present;
+files not listed in it get the --licence / --owner / --jurisdiction defaults.
+"""
+
+import argparse
 import sys
 from pathlib import Path
-from src.grounded.ingestion.loaders import load_document
-from src.grounded.ingestion.provenance import store_provenance
-from src.grounded.models.db import Session
-from src.grounded.models.document import Document
-from src.grounded.models.chunk import Chunk
 
-def ingest_folder(folder_path: str):
-    """Ingest all documents from the specified folder."""
-    folder = Path(folder_path)
-    if not folder.is_dir():
-        print(f"Error: {folder_path} is not a valid directory.")
-        sys.exit(1)
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "src"))
 
-    session = Session()
-    for file_path in folder.glob('*'):
-        if file_path.is_file():
-            print(f"Ingesting {file_path.name}...")
-            document = load_document(file_path)
-            if document:
-                # Store document in the database
-                session.add(document)
-                session.commit()
+from grounded.ingestion.loaders import SUPPORTED_EXTENSIONS, load_licences  # noqa: E402
+from grounded.ingestion.pipeline import ingest_file  # noqa: E402
+from grounded.ingestion.provenance import Provenance  # noqa: E402
+from grounded.models.db import init_db, new_session  # noqa: E402
 
-                # Store provenance information
-                store_provenance(document)
 
-                # Create chunks and store them
-                for chunk in document.chunks:
-                    session.add(Chunk(text=chunk.text, document_id=document.id))
-                session.commit()
-            else:
-                print(f"Failed to load document: {file_path.name}")
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("--licences", type=Path, help="CSV manifest (default: <folder>/licences.csv)")
+    parser.add_argument("--licence", default="Unknown", help="licence for files not in the manifest")
+    parser.add_argument("--owner", default="")
+    parser.add_argument("--jurisdiction", default="US", choices=["US", "IN"])
+    args = parser.parse_args()
 
-    session.close()
-    print("Ingestion complete.")
+    if not args.folder.is_dir():
+        parser.error(f"{args.folder} is not a directory")
+    manifest_path = args.licences or args.folder / "licences.csv"
+    manifest = load_licences(manifest_path) if manifest_path.exists() else {}
+
+    init_db()
+    added = failed = 0
+    with new_session() as session:
+        for path in sorted(args.folder.iterdir()):
+            if path.suffix.lower() not in SUPPORTED_EXTENSIONS:
+                continue
+            row = manifest.get(path.name) or {
+                "title": path.stem.replace("_", " "),
+                "owner": args.owner,
+                "licence": args.licence,
+                "jurisdiction": args.jurisdiction,
+            }
+            try:
+                doc = ingest_file(session, path.name, path.read_bytes(), Provenance.from_mapping(row))
+                print(f"  + {doc.title}  [{doc.licence}]  {doc.chunk_count} chunks")
+                added += 1
+            except ValueError as exc:
+                session.rollback()
+                print(f"  ! {path.name}: {exc}")
+                failed += 1
+    print(f"Done: {added} ingested, {failed} failed.")
+    return 1 if failed else 0
+
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        print("Usage: python ingest_folder.py <folder_path>")
-        sys.exit(1)
-
-    ingest_folder(sys.argv[1])
+    sys.exit(main())
