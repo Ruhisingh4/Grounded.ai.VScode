@@ -1,25 +1,44 @@
-from fastapi import FastAPI
+"""FastAPI application. Every API route lives under /api.
+
+On Vercel, public/ is served by the CDN and /api/* is rewritten to api/index.py.
+Locally, this app also serves public/ so one uvicorn process runs everything.
+"""
+
+import logging
+
+from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from src.grounded.api.routes_ingest import router as ingest_router
-from src.grounded.api.routes_query import router as query_router
-from src.grounded.api.routes_admin import router as admin_router
+from fastapi.staticfiles import StaticFiles
 
-app = FastAPI()
+from grounded.api import routes_admin, routes_ingest, routes_query
+from grounded.config import PUBLIC_DIR, settings
 
-# CORS middleware to allow cross-origin requests
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],  # Adjust this in production
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+logging.basicConfig(level=settings.log_level.upper())
+
+app = FastAPI(
+    title="Grounded.ai",
+    description="RAG assistant with citations, a verbatim guard and jurisdiction-aware compliance.",
+    version="1.0.0",
+    docs_url="/api/docs",
+    openapi_url="/api/openapi.json",
 )
 
-# Include routers for different API routes
-app.include_router(ingest_router, prefix="/documents", tags=["documents"])
-app.include_router(query_router, prefix="/ask", tags=["query"])
-app.include_router(admin_router, prefix="/admin", tags=["admin"])
+app.add_middleware(
+    CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"]
+)
 
-@app.get("/health")
-async def health_check():
+api = APIRouter(prefix="/api")
+
+
+@api.get("/health", tags=["meta"])
+def health():
     return {"status": "healthy"}
+
+
+api.include_router(routes_ingest.router)
+api.include_router(routes_query.router)
+api.include_router(routes_admin.router)
+app.include_router(api)
+
+if PUBLIC_DIR.is_dir():
+    app.mount("/", StaticFiles(directory=PUBLIC_DIR, html=True), name="public")

@@ -1,39 +1,55 @@
-from fastapi import APIRouter, HTTPException
-from src.grounded.index.takedown import handle_takedown
-from src.grounded.models.schemas import DocumentSchema
-from typing import List
+"""Takedown, audit log, compliance report and stats."""
 
-router = APIRouter()
+from typing import List, Optional
 
-@router.delete("/documents/{id}", response_model=DocumentSchema)
-async def delete_document(id: int):
-    """
-    Delete a document by its ID and all associated data.
-    """
-    success = await handle_takedown(id)
-    if not success:
-        raise HTTPException(status_code=404, detail="Document not found or could not be deleted.")
-    return {"message": "Document and associated data deleted successfully."}
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import func
+from sqlmodel import Session, select
 
-@router.get("/audit", response_model=List[DocumentSchema])
-async def get_audit_logs():
-    """
-    Retrieve audit logs for compliance tracking.
-    """
-    # Placeholder for actual audit log retrieval logic
-    return []
+from grounded.api.deps import get_session
+from grounded.compliance.audit_log import get_audit_logs
+from grounded.compliance.report import build_compliance_report
+from grounded.config import settings
+from grounded.index.takedown import takedown_document
+from grounded.models.db import AuditEvent, Chunk, Document
+from grounded.models.schemas import AuditEventOut, TakedownResponse
+
+router = APIRouter(tags=["compliance"])
+
+
+@router.delete("/documents/{document_id}", response_model=TakedownResponse)
+def takedown(
+    document_id: int,
+    reason: str = Query("", max_length=500),
+    session: Session = Depends(get_session),
+):
+    """Takedown: delete a document, its chunks and its index entries; log it."""
+    if not takedown_document(session, document_id, reason):
+        raise HTTPException(404, "Document not found")
+    return TakedownResponse(document_id=document_id, deleted=True)
+
+
+@router.get("/audit", response_model=List[AuditEventOut])
+def audit(
+    limit: int = Query(200, ge=1, le=1000),
+    action: Optional[str] = None,
+    session: Session = Depends(get_session),
+):
+    return get_audit_logs(session, limit=limit, action=action)
+
+
+@router.get("/audit/report")
+def compliance_report(session: Session = Depends(get_session)):
+    return build_compliance_report(session)
+
 
 @router.get("/stats")
-async def get_stats():
-    """
-    Retrieve statistics about the documents and chunks in the system.
-    """
-    # Placeholder for actual statistics retrieval logic
-    return {"message": "Statistics retrieval not implemented yet."}
-
-@router.get("/health")
-async def health_check():
-    """
-    Health check endpoint to verify the API is running.
-    """
-    return {"status": "healthy"}
+def stats(session: Session = Depends(get_session)):
+    return {
+        "documents": session.exec(select(func.count(Document.id))).one(),
+        "chunks": session.exec(select(func.count(Chunk.id))).one(),
+        "audit_events": session.exec(select(func.count(AuditEvent.id))).one(),
+        "database": "postgres" if settings.database_url.startswith("postgres") else "sqlite",
+        "generation": "llm:" + settings.llm_model if settings.llm_api_key else "extractive",
+        "default_jurisdiction": settings.jurisdiction,
+    }

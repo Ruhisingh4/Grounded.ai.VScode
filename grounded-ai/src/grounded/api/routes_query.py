@@ -1,37 +1,25 @@
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
-from typing import List, Optional
+"""Question answering."""
 
-router = APIRouter()
+from fastapi import APIRouter, Depends, HTTPException
+from sqlmodel import Session
 
-class QueryRequest(BaseModel):
-    question: str
-    jurisdiction: Optional[str] = None
-    top_k: Optional[int] = 5
+from grounded.api.deps import get_index, get_session
+from grounded.generation.answer import answer_question
+from grounded.index.vector_store import BM25Index
+from grounded.models.schemas import QueryRequest, QueryResponse
 
-class Citation(BaseModel):
-    title: str
-    owner: str
-    licence: str
-    page: Optional[int] = None
+router = APIRouter(tags=["query"])
 
-class ComplianceInfo(BaseModel):
-    sources: List[Citation]
-    licences: List[str]
-    overlap_pct: float
-    trimmed_quotes: List[str]
-    excluded_docs: List[str]
-
-class QueryResponse(BaseModel):
-    answer: str
-    citations: List[Citation]
-    compliance: ComplianceInfo
 
 @router.post("/ask", response_model=QueryResponse)
-async def ask_question(request: QueryRequest):
-    # Placeholder for the actual implementation
-    raise HTTPException(status_code=501, detail="Not implemented yet")
-
-@router.get("/health")
-async def health_check():
-    return {"status": "healthy"}
+def ask(
+    request: QueryRequest,
+    session: Session = Depends(get_session),
+    index: BM25Index = Depends(get_index),
+):
+    try:
+        return answer_question(
+            session, index, request.question, request.jurisdiction, request.top_k
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
