@@ -4,261 +4,212 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Grounded.ai</title>
-<meta name="description" content="A retrieval-augmented assistant with citations, a verbatim guard and jurisdiction-aware copyright compliance.">
-<style>
-  :root {
-    --bg: #f6f7f9; --panel: #ffffff; --text: #1a1d23; --muted: #5d6573; --border: #dde1e7;
-    --accent: #2f5fd0; --accent-text: #ffffff; --soft: #eef2fb; --ok: #1d7a46; --warn: #a45a00; --bad: #b42318;
-    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #111318; --panel: #1a1d24; --text: #e6e8ec; --muted: #9aa3b2; --border: #2c313b;
-      --accent: #7c9cf0; --accent-text: #0d1117; --soft: #1f2636; --ok: #4cc38a; --warn: #f0a44b; --bad: #f97066;
-    }
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  header { background: var(--panel); border-bottom: 1px solid var(--border); }
-  .wrap { max-width: 960px; margin: 0 auto; padding: 0 16px; }
-  .bar { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; min-height: 60px; }
-  .brand { font-weight: 700; font-size: 18px; }
-  .brand span { color: var(--muted); font-weight: 400; font-size: 14px; margin-left: 8px; }
-  nav { display: flex; gap: 4px; }
-  nav button { background: none; border: 0; color: var(--muted); padding: 8px 14px; border-radius: 8px; font: inherit; cursor: pointer; }
-  nav button[aria-selected="true"] { background: var(--soft); color: var(--accent); font-weight: 600; }
-  main { padding: 24px 0 48px; }
-  section[hidden] { display: none; }
-  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 16px; }
-  h2 { font-size: 16px; margin: 0 0 12px; }
-  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
-  input, select, textarea { width: 100%; padding: 9px 11px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; }
-  textarea { resize: vertical; min-height: 70px; }
-  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
-  .row > * { flex: 1 1 160px; }
-  .btn { background: var(--accent); color: var(--accent-text); border: 0; border-radius: 8px; padding: 10px 18px; font: inherit; font-weight: 600; cursor: pointer; flex: 0 0 auto; }
-  .btn:disabled { opacity: .6; cursor: wait; }
-  .btn.ghost { background: none; color: var(--bad); border: 1px solid var(--border); padding: 5px 10px; font-weight: 500; }
-  .answer { white-space: pre-wrap; font-size: 16px; }
-  .answer sup a { color: var(--accent); text-decoration: none; font-weight: 600; }
-  .cites { margin: 12px 0 0; padding-left: 0; list-style: none; }
-  .cites li { margin-bottom: 6px; }
-  .muted { color: var(--muted); font-size: 13px; }
-  .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; background: var(--soft); font-size: 12px; margin-right: 4px; }
-  .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); }
-  dl.grid { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; font-size: 14px; }
-  dl.grid dt { color: var(--muted); }
-  dl.grid dd { margin: 0; }
-  .table { width: 100%; overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
-  th { color: var(--muted); font-weight: 500; font-size: 13px; }
-  td.mono, .mono { font-family: var(--mono); font-size: 12px; word-break: break-word; }
-  .notice { padding: 10px 12px; border-radius: 8px; background: var(--soft); font-size: 14px; margin-top: 12px; }
-  .examples button { background: var(--soft); border: 0; color: var(--text); border-radius: 999px; padding: 4px 12px; margin: 8px 6px 0 0; font: inherit; font-size: 13px; cursor: pointer; }
-</style>
+<meta name="description" content="Hybrid-retrieval RAG assistant with a 3-D semantic map, live benchmarking, citations, a verbatim guard and jurisdiction-aware copyright compliance.">
+<meta name="theme-color" content="#05060f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="css/styles.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
 </head>
 <body>
-<header>
-  <div class="wrap bar">
-    <div class="brand">Grounded.ai<span>answers with sources, within copyright limits</span></div>
-    <nav role="tablist">
-      <button role="tab" data-tab="chat" aria-selected="true">Chat</button>
+<header class="top">
+  <div class="top-inner">
+    <div class="brand"><div class="orb" aria-hidden="true"></div><div>Grounded.ai<br><small>hybrid RAG · copyright-aware</small></div></div>
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="ask" aria-selected="true">Ask</button>
+      <button role="tab" data-tab="lab" aria-selected="false">Model Lab</button>
       <button role="tab" data-tab="library" aria-selected="false">Library</button>
       <button role="tab" data-tab="audit" aria-selected="false">Audit</button>
     </nav>
+    <div class="chips" id="chips"><span class="chip">connecting…</span></div>
   </div>
 </header>
 
-<main class="wrap">
-  <!-- Chat -->
-  <section id="chat">
-    <div class="card">
-      <form id="ask-form">
-        <label for="question">Ask a question about the documents in the library</label>
-        <textarea id="question" required maxlength="2000" placeholder="e.g. What are the four fair use factors?"></textarea>
-        <div class="row" style="margin-top:12px">
-          <div><label for="jurisdiction">Jurisdiction</label>
-            <select id="jurisdiction"><option value="US">United States (fair use)</option><option value="IN">India (fair dealing)</option></select></div>
-          <div><label for="topk">Sources</label><input id="topk" type="number" min="1" max="20" value="5"></div>
-          <button class="btn" id="ask-btn" type="submit">Ask</button>
+<main>
+  <!-- ================= ASK ================= -->
+  <section id="ask">
+    <div class="grid-ask">
+      <div class="stack">
+        <div class="panel">
+          <div class="panel-h"><h2>Ask the library</h2></div>
+          <form id="ask-form" class="ask-box">
+            <textarea id="question" maxlength="2000" required placeholder="Ask anything about the documents… e.g. Can I make a parody of a song and sell it?"></textarea>
+            <div class="live-hint" id="live-hint">Start typing: retrieval runs live and lights up the 3-D map.</div>
+            <div class="controls">
+              <div><label>Retrieval</label>
+                <div class="seg" id="mode-seg">
+                  <button type="button" data-v="hybrid" aria-pressed="true">Hybrid</button>
+                  <button type="button" data-v="semantic" aria-pressed="false">Semantic</button>
+                  <button type="button" data-v="bm25" aria-pressed="false">BM25</button>
+                </div></div>
+              <div><label>Jurisdiction</label>
+                <div class="seg" id="jur-seg">
+                  <button type="button" data-v="US" aria-pressed="true">US · fair use</button>
+                  <button type="button" data-v="IN" aria-pressed="false">IN · fair dealing</button>
+                </div></div>
+              <div class="grow"><label for="topk">Sources: <b id="topk-v">5</b></label><input id="topk" type="range" min="1" max="10" value="5"></div>
+              <button class="btn" id="ask-btn" type="submit">Ask ↵</button>
+            </div>
+            <div class="examples" id="examples"></div>
+          </form>
         </div>
-        <div class="examples" id="examples"></div>
-      </form>
+
+        <div class="panel">
+          <div class="panel-h"><h2>Answer</h2><div class="right" id="answer-tags"></div></div>
+          <div id="answer"><div class="empty"><div class="big">No question yet</div>Answers arrive with inline [n] citations to licensed sources.</div></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-h"><h2>Compliance</h2></div>
+          <div id="compliance"><div class="empty">The verbatim guard and licence policy report here after each answer.</div></div>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="panel">
+          <div class="panel-h"><h2>Semantic space</h2>
+            <div class="right"><span class="faint mono" id="map-meta"></span><button class="btn ghost" type="button" id="reset-view">Reset view</button></div></div>
+          <div class="galaxy-wrap" id="galaxy">
+            <div class="galaxy-hud" id="galaxy-hud">drag to orbit · scroll to zoom · hover a star</div>
+            <div class="galaxy-tip" id="galaxy-tip"></div>
+          </div>
+          <div class="legend" id="legend"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-h"><h2>Pipeline trace</h2><div class="right"><span class="mono faint" id="trace-total"></span></div></div>
+          <div class="pipeline" id="pipeline"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-h"><h2>Retrieved passages</h2><div class="right"><span class="mono faint" id="retrieval-meta"></span></div></div>
+          <div class="table"><table>
+            <thead><tr><th>#</th><th>Passage</th><th>BM25</th><th>Semantic</th><th>Fused score</th></tr></thead>
+            <tbody id="retrieved"><tr><td colspan="5" class="faint">Type a question to see ranked passages.</td></tr></tbody>
+          </table></div>
+        </div>
+      </div>
     </div>
-    <div id="result"></div>
   </section>
 
-  <!-- Library -->
+  <!-- ================= MODEL LAB ================= -->
+  <section id="lab" hidden>
+    <div class="stack">
+      <div class="panel">
+        <div class="hero">
+          <div>
+            <div class="eyebrow">Live evaluation</div>
+            <h1>Retrieval benchmark</h1>
+            <p>Every labelled question runs against the live API under all three retrievers. Results stream in as each one finishes and are scored with Hit@k, Hit@1, MRR and nDCG@k.</p>
+          </div>
+          <div class="actions">
+            <div><label for="eval-k">Cut-off k</label><select id="eval-k"><option>1</option><option>3</option><option selected>5</option></select></div>
+            <button class="btn" id="run-eval" type="button">▶ Run live benchmark</button>
+          </div>
+        </div>
+        <div class="progress"><i id="eval-progress"></i></div>
+        <div class="mono faint" id="eval-status" style="margin-top:8px">Ready. <span id="case-count"></span></div>
+      </div>
+
+      <div class="grid-3" id="metric-cards"></div>
+
+      <div class="grid-2">
+        <div class="panel chart"><div class="panel-h"><h2>Metrics by retriever</h2></div><div id="chart-overall"></div></div>
+        <div class="panel chart"><div class="panel-h"><h2>MRR: keyword vs paraphrased questions</h2></div><div id="chart-kind"></div></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-h"><h2>Head-to-head</h2><div class="right faint mono">same query, three retrievers</div></div>
+        <form id="compare-form" class="controls" style="margin-top:0">
+          <div class="grow"><input id="compare-q" placeholder="e.g. who owns a picture made by a machine?" maxlength="300"></div>
+          <button class="btn ghost" type="submit">Compare</button>
+        </form>
+        <div class="compare" id="compare"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-h"><h2>Per-question results</h2><div class="right faint mono">rank of the first relevant document</div></div>
+        <div class="table"><table>
+          <thead><tr><th>Question</th><th>Expected source</th><th>BM25</th><th>Semantic</th><th>Hybrid</th></tr></thead>
+          <tbody id="eval-rows"></tbody>
+        </table></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-h"><h2>Model card</h2></div>
+        <div class="flow">
+          <div class="node"><b>Ingest</b><small>PDF · DOCX · TXT + licence</small></div><span class="arrow">→</span>
+          <div class="node"><b>Chunk</b><small>800 chars, 120 overlap</small></div><span class="arrow">→</span>
+          <div class="node ml"><b>BM25</b><small>k1 1.5 · b 0.75</small></div><span class="arrow">+</span>
+          <div class="node ml"><b>LSA embeddings</b><small>TF-IDF → truncated SVD</small></div><span class="arrow">→</span>
+          <div class="node ml"><b>RRF fusion</b><small>Σ 1/(60 + rank)</small></div><span class="arrow">→</span>
+          <div class="node guard"><b>Licence policy</b><small>US / IN rules</small></div><span class="arrow">→</span>
+          <div class="node ml"><b>MMR</b><small>λ = 0.7 diversity</small></div><span class="arrow">→</span>
+          <div class="node"><b>LLM / extractive</b><small>OpenAI-compatible</small></div><span class="arrow">→</span>
+          <div class="node guard"><b>Verbatim guard</b><small>n-gram overlap, trim</small></div><span class="arrow">→</span>
+          <div class="node guard"><b>Cite + audit</b><small>[n] links, log</small></div>
+        </div>
+        <p class="muted" style="margin:14px 0 0;font-size:13px">BM25 rewards exact term matches. Latent Semantic Analysis learns a low-rank concept space from term co-occurrence, so related wording can match. Reciprocal Rank Fusion combines the two rankings without calibrating their scores, and Maximal Marginal Relevance stops near-duplicate passages from crowding out other sources. The 3-D map is a PCA projection of the LSA space.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= LIBRARY ================= -->
   <section id="library" hidden>
-    <div class="card">
-      <h2>Upload a document</h2>
-      <form id="upload-form">
-        <div class="row">
-          <div><label for="file">File (PDF, DOCX, TXT, MD; max 4 MB)</label><input id="file" type="file" accept=".pdf,.docx,.txt,.md" required></div>
-          <div><label for="title">Title</label><input id="title" placeholder="Defaults to the file name"></div>
-        </div>
-        <div class="row" style="margin-top:12px">
-          <div><label for="owner">Owner / author</label><input id="owner"></div>
-          <div><label for="licence">Licence</label>
-            <input id="licence" list="licences" value="CC-BY-4.0" required>
-            <datalist id="licences"><option>Public Domain</option><option>CC0-1.0</option><option>CC-BY-4.0</option><option>CC-BY-SA-4.0</option><option>CC-BY-NC-4.0</option><option>Proprietary</option><option>Unknown</option></datalist></div>
-          <div><label for="doc-jurisdiction">Jurisdiction</label><select id="doc-jurisdiction"><option>US</option><option>IN</option></select></div>
-        </div>
-        <div class="row" style="margin-top:12px">
-          <div><label for="source">Source URL</label><input id="source" type="url" placeholder="https://"></div>
-          <button class="btn" id="upload-btn" type="submit">Upload</button>
-        </div>
-        <div id="upload-msg"></div>
-      </form>
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-h"><h2>Add a document</h2></div>
+        <form id="upload-form">
+          <label class="drop" id="drop" for="file">
+            <div><b>Drop a file here</b> or click to browse<br><span class="faint mono">PDF · DOCX · TXT · MD · max 4 MB</span><div id="file-name" class="mono" style="margin-top:8px"></div></div>
+          </label>
+          <input id="file" type="file" accept=".pdf,.docx,.txt,.md" hidden required>
+          <div class="form-grid">
+            <div><label for="title">Title</label><input id="title" placeholder="Defaults to the file name"></div>
+            <div><label for="owner">Owner / author</label><input id="owner"></div>
+            <div><label for="licence">Licence</label><input id="licence" list="licences" value="CC-BY-4.0" required>
+              <datalist id="licences"><option>Public Domain</option><option>CC0-1.0</option><option>CC-BY-4.0</option><option>CC-BY-SA-4.0</option><option>CC-BY-NC-4.0</option><option>Proprietary</option><option>All rights reserved</option><option>Unknown</option></datalist></div>
+            <div><label for="doc-jurisdiction">Jurisdiction</label><select id="doc-jurisdiction"><option>US</option><option>IN</option></select></div>
+            <div style="grid-column:1/-1"><label for="source">Source URL</label><input id="source" type="url" placeholder="https://"></div>
+          </div>
+          <div class="controls"><button class="btn" id="upload-btn" type="submit">Upload &amp; index</button></div>
+          <div class="msg" id="upload-msg"></div>
+        </form>
+      </div>
+      <div class="panel">
+        <div class="panel-h"><h2>Index</h2></div>
+        <div class="grid-2" id="index-stats"></div>
+        <p class="muted" style="font-size:13px;margin:14px 0 0">Uploading re-fits both indexes. The new document appears as its own cluster in the semantic map on the Ask tab, and a takedown removes it everywhere.</p>
+      </div>
     </div>
-    <div class="card">
-      <h2>Documents</h2>
-      <div class="table"><table><thead><tr><th>Title</th><th>Owner</th><th>Licence</th><th>Chunks</th><th></th></tr></thead><tbody id="docs"></tbody></table></div>
+    <div class="panel" style="margin-top:18px">
+      <div class="panel-h"><h2>Documents</h2></div>
+      <div class="table"><table><thead><tr><th></th><th>Title</th><th>Owner</th><th>Licence</th><th>Passages</th><th></th></tr></thead><tbody id="docs"></tbody></table></div>
     </div>
   </section>
 
-  <!-- Audit -->
+  <!-- ================= AUDIT ================= -->
   <section id="audit" hidden>
-    <div class="card">
-      <h2>Compliance report</h2>
-      <div id="report-summary" class="muted"></div>
-      <div class="table"><table><thead><tr><th>Document</th><th>Licence</th><th>Jurisdiction</th><th>Times cited</th></tr></thead><tbody id="report"></tbody></table></div>
-    </div>
-    <div class="card">
-      <h2>Audit log</h2>
-      <div class="table"><table><thead><tr><th>Time (UTC)</th><th>Action</th><th>Doc</th><th>Details</th></tr></thead><tbody id="events"></tbody></table></div>
+    <div class="stack">
+      <div class="grid-4" id="audit-stats"></div>
+      <div class="grid-2">
+        <div class="panel"><div class="panel-h"><h2>Citations per document</h2></div>
+          <div class="table"><table><thead><tr><th>Document</th><th>Licence</th><th>Cited</th></tr></thead><tbody id="report"></tbody></table></div></div>
+        <div class="panel"><div class="panel-h"><h2>Licence mix</h2></div><div id="licence-mix"></div></div>
+      </div>
+      <div class="panel"><div class="panel-h"><h2>Audit log</h2><div class="right"><button class="btn ghost" type="button" id="refresh-audit">Refresh</button></div></div>
+        <div class="table"><table><thead><tr><th>Time (UTC)</th><th>Action</th><th>Doc</th><th>Details</th></tr></thead><tbody id="events"></tbody></table></div></div>
     </div>
   </section>
 </main>
 
-<script>
-const API = "/api";
-const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-
-async function api(path, options = {}) {
-  const res = await fetch(API + path, options);
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const detail = Array.isArray(body.detail) ? body.detail.map((d) => d.msg).join("; ") : body.detail;
-    throw new Error(detail || `Request failed (${res.status})`);
-  }
-  return body;
-}
-
-// Tabs
-const loaders = { library: loadLibrary, audit: loadAudit };
-document.querySelectorAll("nav button").forEach((btn) => btn.addEventListener("click", () => {
-  document.querySelectorAll("nav button").forEach((b) => b.setAttribute("aria-selected", String(b === btn)));
-  document.querySelectorAll("main > section").forEach((s) => (s.hidden = s.id !== btn.dataset.tab));
-  loaders[btn.dataset.tab]?.();
-}));
-
-// Chat
-const EXAMPLES = ["What are the four fair use factors?", "What does fair dealing in India allow?", "How long must access be disabled after a copyright complaint in India?", "What does CC BY-ND allow?"];
-$("examples").innerHTML = EXAMPLES.map((q) => `<button type="button">${esc(q)}</button>`).join("");
-$("examples").addEventListener("click", (e) => {
-  if (e.target.tagName === "BUTTON") { $("question").value = e.target.textContent; $("ask-form").requestSubmit(); }
-});
-$("question").addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("ask-form").requestSubmit(); }
-});
-
-$("ask-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const btn = $("ask-btn");
-  btn.disabled = true; btn.textContent = "Thinking…";
-  try {
-    const data = await api("/ask", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question: $("question").value.trim(), jurisdiction: $("jurisdiction").value, top_k: Number($("topk").value) || 5 }),
-    });
-    renderAnswer(data);
-  } catch (err) {
-    $("result").innerHTML = `<div class="card bad">${esc(err.message)}</div>`;
-  } finally {
-    btn.disabled = false; btn.textContent = "Ask";
-  }
-});
-
-function renderAnswer({ answer, citations, compliance: c }) {
-  const known = new Set(citations.map((x) => x.index));
-  const text = esc(answer).replace(/\[(\d+)\]/g, (m, n) => known.has(Number(n)) ? `<sup><a href="#cite-${n}">[${n}]</a></sup>` : m);
-  const cites = citations.map((x) => `<li id="cite-${x.index}"><strong>[${x.index}] ${esc(x.title)}</strong>${x.page ? `, p. ${x.page}` : ""}
-      <span class="muted">· ${esc(x.owner || "Unknown owner")} · <span class="pill">${esc(x.licence)}</span>
-      ${x.source_url ? `<a href="${esc(x.source_url)}" target="_blank" rel="noopener">source</a>` : ""}</span></li>`).join("");
-  const overlapClass = c.within_overlap_limit ? "ok" : "warn";
-  const modeNote = c.generation_mode === "extractive"
-    ? `<div class="notice">No LLM key is configured, so this answer is made of short, attributed quotations (each at most ${c.quote_limit} words). Set <span class="mono">LLM_API_KEY</span> for paraphrased answers.</div>` : "";
-  $("result").innerHTML = `
-    <div class="card"><h2>Answer</h2><div class="answer">${text}</div>
-      ${cites ? `<ul class="cites">${cites}</ul>` : ""}
-      ${modeNote}</div>
-    <div class="card"><h2>Compliance</h2><dl class="grid">
-      <dt>Jurisdiction</dt><dd>${esc(c.jurisdiction)} · quote limit ${c.quote_limit} words</dd>
-      <dt>Generation</dt><dd>${esc(c.generation_mode)}</dd>
-      <dt>Verbatim overlap</dt><dd class="${overlapClass}">${c.overlap_pct}% (limit ${c.overlap_limit}%)</dd>
-      <dt>Licences used</dt><dd>${c.licences.map((l) => `<span class="pill">${esc(l)}</span>`).join("") || "none"}</dd>
-      <dt>Trimmed quotes</dt><dd>${c.trimmed_quotes.length ? c.trimmed_quotes.map((q) => `<div class="mono">“${esc(q)}”</div>`).join("") : "none"}</dd>
-      <dt>Excluded by policy</dt><dd>${c.excluded_docs.length ? c.excluded_docs.map(esc).join(", ") : "none"}</dd>
-    </dl></div>`;
-}
-
-// Library
-async function loadLibrary() {
-  try {
-    const docs = await api("/documents");
-    $("docs").innerHTML = docs.map((d) => `<tr>
-      <td>${d.source_url ? `<a href="${esc(d.source_url)}" target="_blank" rel="noopener">${esc(d.title)}</a>` : esc(d.title)}<div class="muted">${esc(d.filename)}</div></td>
-      <td>${esc(d.owner)}</td><td><span class="pill">${esc(d.licence)}</span> <span class="muted">${esc(d.jurisdiction)}</span></td>
-      <td>${d.chunk_count}</td><td><button class="btn ghost" data-id="${d.id}" data-title="${esc(d.title)}">Take down</button></td></tr>`).join("")
-      || `<tr><td colspan="5" class="muted">No documents yet.</td></tr>`;
-  } catch (err) { $("docs").innerHTML = `<tr><td colspan="5" class="bad">${esc(err.message)}</td></tr>`; }
-}
-
-$("docs").addEventListener("click", async (e) => {
-  const btn = e.target.closest("button[data-id]");
-  if (!btn) return;
-  const reason = prompt(`Take down "${btn.dataset.title}"? This deletes the document and all of its passages.\n\nReason (recorded in the audit log):`);
-  if (reason === null) return;
-  try { await api(`/documents/${btn.dataset.id}?reason=${encodeURIComponent(reason)}`, { method: "DELETE" }); loadLibrary(); }
-  catch (err) { alert(err.message); }
-});
-
-$("upload-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const form = new FormData();
-  form.append("file", $("file").files[0]);
-  form.append("title", $("title").value);
-  form.append("owner", $("owner").value);
-  form.append("licence", $("licence").value);
-  form.append("jurisdiction", $("doc-jurisdiction").value);
-  form.append("source_url", $("source").value);
-  const btn = $("upload-btn");
-  btn.disabled = true;
-  try {
-    const doc = await api("/documents", { method: "POST", body: form });
-    $("upload-msg").innerHTML = `<div class="notice ok">Added “${esc(doc.title)}” (${doc.chunk_count} passages).</div>`;
-    e.target.reset(); $("licence").value = "CC-BY-4.0";
-    loadLibrary();
-  } catch (err) {
-    $("upload-msg").innerHTML = `<div class="notice bad">${esc(err.message)}</div>`;
-  } finally { btn.disabled = false; }
-});
-
-// Audit
-async function loadAudit() {
-  try {
-    const [report, events] = await Promise.all([api("/audit/report"), api("/audit?limit=100")]);
-    const licences = Object.entries(report.licence_breakdown).map(([l, n]) => `<span class="pill">${esc(l)}: ${n}</span>`).join("");
-    $("report-summary").innerHTML = `<p>${report.documents.length} documents · ${report.total_queries} questions answered · ${report.takedowns.length} takedowns</p><p>${licences}</p>`;
-    $("report").innerHTML = report.documents.map((d) => `<tr><td>${esc(d.title)}<div class="muted">${esc(d.owner)}</div></td>
-      <td><span class="pill">${esc(d.licence)}</span></td><td>${esc(d.jurisdiction)}</td><td>${d.times_cited}</td></tr>`).join("");
-    $("events").innerHTML = events.map((ev) => `<tr><td class="mono">${esc(ev.timestamp.replace("T", " ").slice(0, 19))}</td>
-      <td><span class="pill">${esc(ev.action)}</span></td><td>${ev.document_id ?? ""}</td><td class="mono">${esc(ev.details)}</td></tr>`).join("");
-  } catch (err) { $("report-summary").innerHTML = `<span class="bad">${esc(err.message)}</span>`; }
-}
-</script>
+<div class="toast" id="toast" role="status"></div>
+<script type="module" src="js/app.js"></script>
 </body>
 </html>
