@@ -266,3 +266,25 @@ td.num { font-family: var(--mono); font-size: 12px; white-space: nowrap; }
 .toast.on { transform: none; opacity: 1; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ---------- guidance (simplified layout) ---------- */
+.page-intro { margin-bottom: 18px; }
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 900px) { .steps { grid-template-columns: minmax(0, 1fr); } }
+.step { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.02); font-size: 13.5px; line-height: 1.5; }
+.step .num { flex: 0 0 auto; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font: 700 13px var(--mono); color: #0b0820; background: var(--grad); }
+.step b { font-size: 14px; }
+.tab-intro { margin: 0 0 18px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line); background: rgba(56, 225, 255, 0.05); color: var(--muted); font-size: 14px; }
+.tab-intro b { color: var(--text); }
+.caption { margin: 12px 0 0; font-size: 13px; color: var(--muted); line-height: 1.55; }
+.answer-panel { border-color: rgba(167, 139, 250, 0.35); }
+details.adv { margin-top: 14px; }
+details.adv > summary, details.how > summary { cursor: pointer; color: var(--muted); font-size: 13px; list-style: none; user-select: none; }
+details.adv > summary::before, details.how > summary::before { content: "▸ "; color: var(--violet); }
+details[open].adv > summary::before, details[open].how > summary::before { content: "▾ "; }
+details.adv > summary:hover, details.how > summary:hover { color: var(--text); }
+details.how { margin-top: 18px; }
+details.how > summary { padding: 14px 18px; border-radius: 14px; border: 1px solid var(--line-strong); background: var(--panel); color: var(--text); font-size: 14px; font-weight: 600; }
+details.how > summary .faint { font-weight: 400; }
+.galaxy-wrap { height: 420px; }
+@media (max-width: 640px) { .galaxy-wrap { height: 320px; } }

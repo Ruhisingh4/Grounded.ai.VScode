@@ -23,9 +23,9 @@
     <div class="brand"><div class="orb" aria-hidden="true"></div><div>Grounded.ai<br><small>hybrid RAG · copyright-aware</small></div></div>
     <nav class="tabs" role="tablist">
       <button role="tab" data-tab="ask" aria-selected="true">Ask</button>
-      <button role="tab" data-tab="lab" aria-selected="false">Model Lab</button>
-      <button role="tab" data-tab="library" aria-selected="false">Library</button>
-      <button role="tab" data-tab="audit" aria-selected="false">Audit</button>
+      <button role="tab" data-tab="library" aria-selected="false">Upload</button>
+      <button role="tab" data-tab="lab" aria-selected="false">Test the model</button>
+      <button role="tab" data-tab="audit" aria-selected="false">Audit log</button>
     </nav>
     <div class="chips" id="chips"><span class="chip">connecting…</span></div>
   </div>
@@ -34,72 +34,89 @@
 <main>
   <!-- ================= ASK ================= -->
   <section id="ask">
+    <div class="page-intro">
+      <div class="steps">
+        <div class="step"><span class="num">1</span><div><b>Documents are in the library</b><br><span class="muted">12 sample documents are already loaded. Add your own in <a href="#library" data-go="library">Upload</a>.</span></div></div>
+        <div class="step"><span class="num">2</span><div><b>Ask a question</b><br><span class="muted">Type it below or click an example.</span></div></div>
+        <div class="step"><span class="num">3</span><div><b>Get a cited answer</b><br><span class="muted">It appears under the question. The map shows which passages were used.</span></div></div>
+      </div>
+    </div>
+
     <div class="grid-ask">
       <div class="stack">
         <div class="panel">
-          <div class="panel-h"><h2>Ask the library</h2></div>
+          <div class="panel-h"><h2>Your question</h2></div>
           <form id="ask-form" class="ask-box">
-            <textarea id="question" maxlength="2000" required placeholder="Ask anything about the documents… e.g. Can I make a parody of a song and sell it?"></textarea>
-            <div class="live-hint" id="live-hint">Start typing: retrieval runs live and lights up the 3-D map.</div>
+            <textarea id="question" maxlength="2000" required placeholder="e.g. Who owns a picture made by AI?"></textarea>
+            <div class="live-hint" id="live-hint"></div>
             <div class="controls">
-              <div><label>Retrieval</label>
-                <div class="seg" id="mode-seg">
-                  <button type="button" data-v="hybrid" aria-pressed="true">Hybrid</button>
-                  <button type="button" data-v="semantic" aria-pressed="false">Semantic</button>
-                  <button type="button" data-v="bm25" aria-pressed="false">BM25</button>
-                </div></div>
-              <div><label>Jurisdiction</label>
+              <div><label>Copyright rules</label>
                 <div class="seg" id="jur-seg">
-                  <button type="button" data-v="US" aria-pressed="true">US · fair use</button>
-                  <button type="button" data-v="IN" aria-pressed="false">IN · fair dealing</button>
+                  <button type="button" data-v="US" aria-pressed="true">United States</button>
+                  <button type="button" data-v="IN" aria-pressed="false">India</button>
                 </div></div>
-              <div class="grow"><label for="topk">Sources: <b id="topk-v">5</b></label><input id="topk" type="range" min="1" max="10" value="5"></div>
-              <button class="btn" id="ask-btn" type="submit">Ask ↵</button>
+              <button class="btn" id="ask-btn" type="submit">Get answer →</button>
             </div>
             <div class="examples" id="examples"></div>
+            <details class="adv">
+              <summary>Advanced settings</summary>
+              <div class="controls">
+                <div><label>Search method</label>
+                  <div class="seg" id="mode-seg">
+                    <button type="button" data-v="hybrid" aria-pressed="true">Hybrid</button>
+                    <button type="button" data-v="semantic" aria-pressed="false">Semantic</button>
+                    <button type="button" data-v="bm25" aria-pressed="false">Keyword (BM25)</button>
+                  </div></div>
+                <div class="grow"><label for="topk">Sources to use: <b id="topk-v">5</b></label><input id="topk" type="range" min="1" max="10" value="5"></div>
+              </div>
+            </details>
           </form>
         </div>
 
-        <div class="panel">
+        <div class="panel answer-panel" id="answer-panel">
           <div class="panel-h"><h2>Answer</h2><div class="right" id="answer-tags"></div></div>
-          <div id="answer"><div class="empty"><div class="big">No question yet</div>Answers arrive with inline [n] citations to licensed sources.</div></div>
-        </div>
-
-        <div class="panel">
-          <div class="panel-h"><h2>Compliance</h2></div>
-          <div id="compliance"><div class="empty">The verbatim guard and licence policy report here after each answer.</div></div>
+          <div id="answer"><div class="empty"><div class="big">Your answer will appear here</div>Every sentence is backed by a numbered source from the library.</div></div>
         </div>
       </div>
 
       <div class="stack">
         <div class="panel">
-          <div class="panel-h"><h2>Semantic space</h2>
-            <div class="right"><span class="faint mono" id="map-meta"></span><button class="btn ghost" type="button" id="reset-view">Reset view</button></div></div>
+          <div class="panel-h"><h2>Where the answer came from</h2>
+            <div class="right"><button class="btn ghost" type="button" id="reset-view">Reset view</button></div></div>
           <div class="galaxy-wrap" id="galaxy">
-            <div class="galaxy-hud" id="galaxy-hud">drag to orbit · scroll to zoom · hover a star</div>
             <div class="galaxy-tip" id="galaxy-tip"></div>
           </div>
-          <div class="legend" id="legend"></div>
-        </div>
-
-        <div class="panel">
-          <div class="panel-h"><h2>Pipeline trace</h2><div class="right"><span class="mono faint" id="trace-total"></span></div></div>
-          <div class="pipeline" id="pipeline"></div>
-        </div>
-
-        <div class="panel">
-          <div class="panel-h"><h2>Retrieved passages</h2><div class="right"><span class="mono faint" id="retrieval-meta"></span></div></div>
-          <div class="table"><table>
-            <thead><tr><th>#</th><th>Passage</th><th>BM25</th><th>Semantic</th><th>Fused score</th></tr></thead>
-            <tbody id="retrieved"><tr><td colspan="5" class="faint">Type a question to see ranked passages.</td></tr></tbody>
-          </table></div>
+          <p class="caption">Each dot is one passage from a document; colour shows which document. Similar topics sit close together. When you ask, the white dot is your question and the lines point to the passages used for the answer. <span class="faint" id="map-meta"></span></p>
+          <details class="adv"><summary>Colour key</summary><div class="legend" id="legend"></div></details>
         </div>
       </div>
     </div>
+
+    <details class="how" id="how">
+      <summary>Show how this answer was made <span class="faint">· copyright check, timings, ranked passages</span></summary>
+      <div class="grid-2" style="margin-top:18px">
+        <div class="panel">
+          <div class="panel-h"><h2>Copyright check</h2></div>
+          <div id="compliance"><div class="empty">Ask a question to see the copyright check.</div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-h"><h2>Steps and timings</h2><div class="right"><span class="mono faint" id="trace-total"></span></div></div>
+          <div class="pipeline" id="pipeline"></div>
+        </div>
+      </div>
+      <div class="panel" style="margin-top:18px">
+        <div class="panel-h"><h2>Passages found</h2><div class="right"><span class="mono faint" id="retrieval-meta"></span></div></div>
+        <div class="table"><table>
+          <thead><tr><th>#</th><th>Passage</th><th>Keyword rank</th><th>Semantic rank</th><th>Combined score</th></tr></thead>
+          <tbody id="retrieved"><tr><td colspan="5" class="faint">Type a question to see the ranked passages.</td></tr></tbody>
+        </table></div>
+      </div>
+    </details>
   </section>
 
   <!-- ================= MODEL LAB ================= -->
   <section id="lab" hidden>
+    <p class="tab-intro"><b>Test the model.</b> Runs 24 test questions with known correct answers through all three search methods and scores how often each one finds the right document. Click <b>Run live benchmark</b>.</p>
     <div class="stack">
       <div class="panel">
         <div class="hero">
@@ -162,6 +179,7 @@
 
   <!-- ================= LIBRARY ================= -->
   <section id="library" hidden>
+    <p class="tab-intro"><b>Upload a document.</b> Choose a PDF, Word or text file and its licence, then click <b>Upload &amp; index</b>. Then go to <a href="#ask" data-go="ask">Ask</a> and ask about it: the answer will cite it.</p>
     <div class="grid-2">
       <div class="panel">
         <div class="panel-h"><h2>Add a document</h2></div>
@@ -196,6 +214,7 @@
 
   <!-- ================= AUDIT ================= -->
   <section id="audit" hidden>
+    <p class="tab-intro"><b>Audit log.</b> A record of everything the system did: each upload, question, citation and takedown, and how often each document has been cited.</p>
     <div class="stack">
       <div class="grid-4" id="audit-stats"></div>
       <div class="grid-2">

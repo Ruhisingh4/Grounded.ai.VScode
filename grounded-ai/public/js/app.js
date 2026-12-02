@@ -36,6 +36,14 @@ document.querySelectorAll(".tabs button").forEach((btn) => btn.addEventListener(
   onTab[btn.dataset.tab]?.();
 }));
 
+document.addEventListener("click", (e) => {
+  const link = e.target.closest("[data-go]");
+  if (!link) return;
+  e.preventDefault();
+  document.querySelector(`.tabs button[data-tab="${link.dataset.go}"]`)?.click();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
+
 function segmented(id, key, after) {
   $(id).addEventListener("click", (e) => {
     const b = e.target.closest("button[data-v]");
@@ -157,13 +165,13 @@ function liveSearch(now = false) {
   liveTimer = setTimeout(async () => {
     const q = $("question").value.trim();
     const hint = $("live-hint");
-    if (q.length < 3) { hint.className = "live-hint"; hint.textContent = "Start typing: retrieval runs live and lights up the 3-D map."; state.galaxy?.clearQuery(); return; }
+    if (q.length < 3) { hint.className = "live-hint"; hint.textContent = ""; state.galaxy?.clearQuery(); return; }
     const seq = ++liveSeq;
     try {
       const r = await post("/search", { query: q, mode: state.mode, jurisdiction: state.jurisdiction, top_k: state.topK });
       if (seq !== liveSeq) return;
       hint.className = "live-hint on";
-      hint.textContent = `● live · ${MODE_LABEL[state.mode]} · ${r.results.length} passages in ${r.ms} ms${r.excluded_docs.length ? ` · ${r.excluded_docs.length} excluded by ${state.jurisdiction} policy` : ""}`;
+      hint.textContent = `● searching as you type: ${r.results.length} matching passages lit up on the map${r.excluded_docs.length ? ` · ${r.excluded_docs.length} documents blocked by ${state.jurisdiction} copyright rules` : ""}. Press Enter for the answer.`;
       renderRetrieved(r.results, `live preview · ${r.ms} ms`);
       state.galaxy?.showQuery(r.query_point, r.results);
     } catch (err) {
@@ -209,6 +217,7 @@ $("ask-form").addEventListener("submit", async (e) => {
     $("trace-total").textContent = `${t.total_ms.toFixed(1)} ms total`;
     renderRetrieved(t.retrieved, `${MODE_LABEL[t.retrieval_mode]} · answer context`);
     state.galaxy?.showQuery(t.query_point, t.retrieved);
+    $("answer-panel").scrollIntoView({ behavior: "smooth", block: "nearest" });
     await typeAnswer(data);
     renderCompliance(data.compliance);
     loadStats();
@@ -217,7 +226,7 @@ $("ask-form").addEventListener("submit", async (e) => {
     renderPipeline(null);
   } finally {
     btn.disabled = false;
-    btn.textContent = "Ask ↵";
+    btn.textContent = "Get answer →";
   }
 });
 
