@@ -1,6 +1,7 @@
-title,source_url,owner,license,jurisdiction,ingested_at
-"Sample Document 1","https://example.com/doc1","Example Owner 1","CC-BY-4.0","US","2023-10-01"
-"Sample Document 2","https://example.com/doc2","Example Owner 2","Public Domain","US","2023-10-02"
-"Sample Document 3","https://example.com/doc3","Example Owner 3","Proprietary","IN","2023-10-03"
-"Sample Document 4","https://example.com/doc4","Example Owner 4","CC-BY-4.0","IN","2023-10-04"
-"Sample Document 5","https://example.com/doc5","Example Owner 5","Unknown","US","2023-10-05"
+filename,title,source_url,owner,licence,jurisdiction
+us_constitution_ip_clause.md,"US Constitution, Article I, Section 8, Clause 8",https://www.archives.gov/founding-docs/constitution-transcript,United States Government,Public Domain,US
+usc_17_section_107_fair_use.md,17 U.S.C. § 107 (Fair use),https://www.copyright.gov/title17/92chap1.html#107,United States Government,Public Domain,US
+fair_use_explainer.md,How US courts apply the four fair use factors,https://github.com/Ruhisingh4/Grounded.ai.VScode/blob/main/grounded-ai/sample_corpus/fair_use_explainer.md,Grounded.ai project,CC-BY-4.0,US
+india_fair_dealing_explainer.md,"Fair dealing under the Indian Copyright Act, 1957",https://github.com/Ruhisingh4/Grounded.ai.VScode/blob/main/grounded-ai/sample_corpus/india_fair_dealing_explainer.md,Grounded.ai project,CC-BY-4.0,IN
+notice_and_takedown_explainer.md,Notice-and-takedown in the United States and India,https://github.com/Ruhisingh4/Grounded.ai.VScode/blob/main/grounded-ai/sample_corpus/notice_and_takedown_explainer.md,Grounded.ai project,CC-BY-4.0,IN
+creative_commons_primer.md,A primer on Creative Commons licences,https://github.com/Ruhisingh4/Grounded.ai.VScode/blob/main/grounded-ai/sample_corpus/creative_commons_primer.md,Grounded.ai project,CC0-1.0,US

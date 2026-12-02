@@ -1,56 +1,73 @@
-# loaders.py
+"""Extract text from uploaded files (PDF, DOCX, TXT, MD) and read licence manifests."""
 
-from pathlib import Path
-from typing import List, Tuple
-import PyPDF2
-import docx
 import csv
+import io
+import zipfile
+from pathlib import Path
+from xml.etree import ElementTree
+from typing import Dict, List, Optional, Tuple
 
-def load_pdf(file_path: Path) -> str:
-    """Load text from a PDF file."""
-    text = ""
-    with open(file_path, "rb") as file:
-        reader = PyPDF2.PdfReader(file)
-        for page in reader.pages:
-            text += page.extract_text() + "\n"
-    return text
+Pages = List[Tuple[Optional[int], str]]
 
-def load_docx(file_path: Path) -> str:
-    """Load text from a DOCX file."""
-    doc = docx.Document(file_path)
-    text = "\n".join(paragraph.text for paragraph in doc.paragraphs)
-    return text
+SUPPORTED_EXTENSIONS = {".pdf", ".docx", ".txt", ".md"}
 
-def load_text_file(file_path: Path) -> str:
-    """Load text from a plain text file."""
-    with open(file_path, "r", encoding="utf-8") as file:
-        return file.read()
 
-def load_documents_from_folder(folder_path: Path) -> List[Tuple[str, str]]:
-    """Load documents from a specified folder and return a list of tuples containing file names and their content."""
-    documents = []
-    for file_path in folder_path.glob("*"):
-        if file_path.suffix == ".pdf":
-            content = load_pdf(file_path)
-        elif file_path.suffix == ".docx":
-            content = load_docx(file_path)
-        elif file_path.suffix in {".txt", ".md"}:
-            content = load_text_file(file_path)
-        else:
-            continue
-        documents.append((file_path.name, content))
-    return documents
+class UnsupportedFileType(ValueError):
+    pass
 
-def load_licenses(license_file: Path) -> dict:
-    """Load licenses from a CSV file and return a dictionary mapping document titles to their licenses."""
-    licenses = {}
-    with open(license_file, mode='r', encoding='utf-8') as file:
-        reader = csv.DictReader(file)
-        for row in reader:
-            licenses[row['title']] = {
-                'source_url': row['source_url'],
-                'owner': row['owner'],
-                'license': row['license'],
-                'jurisdiction': row['jurisdiction']
-            }
-    return licenses
+
+_W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+
+
+def docx_text(data: bytes) -> str:
+    """Paragraph text of a .docx file, using only the standard library.
+
+    A .docx is a zip archive; the body lives in word/document.xml as <w:p>
+    paragraphs containing <w:t> text runs.
+    """
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            root = ElementTree.fromstring(archive.read("word/document.xml"))
+    except (zipfile.BadZipFile, KeyError, ElementTree.ParseError) as exc:
+        raise ValueError("Could not read the .docx file") from exc
+    paragraphs = []
+    for paragraph in root.iter(f"{_W}p"):
+        parts = []
+        for node in paragraph.iter():
+            if node.tag == f"{_W}t" and node.text:
+                parts.append(node.text)
+            elif node.tag == f"{_W}tab":
+                parts.append("\t")
+            elif node.tag in (f"{_W}br", f"{_W}cr"):
+                parts.append("\n")
+        paragraphs.append("".join(parts))
+    return "\n".join(paragraphs)
+
+
+def extract_pages(filename: str, data: bytes) -> Pages:
+    """Return ``[(page_number_or_None, text), ...]`` for the given file contents."""
+    suffix = Path(filename).suffix.lower()
+    if suffix == ".pdf":
+        from pypdf import PdfReader
+
+        reader = PdfReader(io.BytesIO(data))
+        return [(i, page.extract_text() or "") for i, page in enumerate(reader.pages, start=1)]
+    if suffix == ".docx":
+        return [(None, docx_text(data))]
+    if suffix in {".txt", ".md"}:
+        return [(None, data.decode("utf-8", errors="replace"))]
+    raise UnsupportedFileType(
+        f"Unsupported file type '{suffix or filename}'. Use one of: "
+        + ", ".join(sorted(SUPPORTED_EXTENSIONS))
+    )
+
+
+def load_document(path: Path) -> Pages:
+    path = Path(path)
+    return extract_pages(path.name, path.read_bytes())
+
+
+def load_licences(csv_path: Path) -> Dict[str, Dict[str, str]]:
+    """Read a licence manifest CSV keyed by its ``filename`` column."""
+    with open(csv_path, newline="", encoding="utf-8") as fh:
+        return {row["filename"]: row for row in csv.DictReader(fh)}

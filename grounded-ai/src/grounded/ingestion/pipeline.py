@@ -1,51 +1,58 @@
-# File: /grounded-ai/src/grounded/ingestion/pipeline.py
+"""Ingestion: file -> text -> chunks -> database rows, with an audit entry."""
 
-from typing import List
-from .loaders import load_document
-from .chunker import chunk_document
-from .provenance import store_provenance
-from src.grounded.models.document import Document
-from src.grounded.models.chunk import Chunk
+from pathlib import Path
+from typing import Optional
 
-def ingest_document(file_path: str, metadata: dict) -> List[Chunk]:
-    """
-    Ingest a document from the specified file path, chunk it, and store provenance information.
+from sqlmodel import Session, select
 
-    Args:
-        file_path (str): The path to the document file to be ingested.
-        metadata (dict): Metadata associated with the document, including title, source_url, owner, and license.
+from grounded.compliance.audit_log import log_event
+from grounded.config import SAMPLE_CORPUS_DIR, settings
+from grounded.ingestion.chunker import chunk_pages
+from grounded.ingestion.loaders import Pages, extract_pages, load_licences
+from grounded.ingestion.provenance import Provenance
+from grounded.models.db import Chunk, Document
 
-    Returns:
-        List[Chunk]: A list of chunks created from the document.
-    """
-    # Load the document
-    document_content = load_document(file_path)
-    
-    # Create a Document object (to be saved in the database)
-    document = Document(
-        title=metadata['title'],
-        source_url=metadata['source_url'],
-        owner=metadata['owner'],
-        license=metadata['license'],
-        jurisdiction=metadata['jurisdiction'],
-        ingested_at=metadata['ingested_at']
+
+def ingest_pages(session: Session, pages: Pages, meta: Provenance, filename: str = "") -> Document:
+    chunks = chunk_pages(pages, settings.chunk_size, settings.chunk_overlap)
+    if not chunks:
+        raise ValueError("No extractable text found in the document")
+
+    document = Document(**meta.to_dict(), filename=filename, chunk_count=len(chunks))
+    session.add(document)
+    session.flush()  # assigns document.id
+    for position, (page, text) in enumerate(chunks):
+        session.add(Chunk(document_id=document.id, position=position, page=page, text=text))
+    log_event(
+        session,
+        "ingest",
+        document.id,
+        {"title": meta.title, "licence": meta.licence, "chunks": len(chunks), "filename": filename},
     )
-    
-    # Chunk the document content
-    chunks = chunk_document(document_content)
-    
-    # Store provenance information
-    store_provenance(document, chunks)
-    
-    return chunks
+    session.commit()
+    session.refresh(document)
+    return document
 
-def process_ingestion(file_paths: List[str], metadata_list: List[dict]) -> None:
-    """
-    Process the ingestion of multiple documents.
 
-    Args:
-        file_paths (List[str]): A list of file paths to the documents to be ingested.
-        metadata_list (List[dict]): A list of metadata dictionaries corresponding to each document.
-    """
-    for file_path, metadata in zip(file_paths, metadata_list):
-        ingest_document(file_path, metadata)
+def ingest_file(session: Session, filename: str, data: bytes, meta: Provenance) -> Document:
+    return ingest_pages(session, extract_pages(filename, data), meta, filename=filename)
+
+
+def seed_sample_corpus(session: Session, corpus_dir: Optional[Path] = None) -> int:
+    """Ingest the bundled sample documents that are not in the database yet."""
+    corpus_dir = Path(corpus_dir or SAMPLE_CORPUS_DIR)
+    manifest = corpus_dir / "licences.csv"
+    if not manifest.exists():
+        return 0
+    added = 0
+    for filename, row in load_licences(manifest).items():
+        path = corpus_dir / filename
+        if not path.exists():
+            continue
+        exists = session.exec(
+            select(Document.id).where(Document.filename == filename, Document.title == row["title"])
+        ).first()
+        if exists is None:
+            ingest_file(session, filename, path.read_bytes(), Provenance.from_mapping(row))
+            added += 1
+    return added
